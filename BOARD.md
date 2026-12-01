@@ -122,7 +122,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - depende de: F2-T2-04
 
 ## F2 — T4 SUPORTE
-[F2-T4-01] [T4] [todo] Fixtures de NF-e (XML) para testes
+[F2-T4-01] [T4] [doing] Fixtures de NF-e (XML) para testes
 - contexto: criar 4 arquivos em `tests/fixtures/nfe/`, todos NF-e modelo 55, versão 4.00, com a estrutura `<nfeProc><NFe><infNFe Id="NFe{44 dígitos}" versao="4.00"><ide>…</ide><emit>…</emit><dest>…</dest><det nItem="1"><prod>…</prod><imposto/></det>…<total><ICMSTot><vNF>…</vNF></ICMSTot></total></infNFe></NFe></nfeProc>` (sem assinatura). Emitente: uma das distribuidoras de `supabase/seed/10_catalog.sql` (mesmo CNPJ, xNome, xFant, IE, enderEmit com xLgr, nro, xBairro, xMun, UF, CEP, fone). Destinatário: "FARMACIA BRITO LTDA", CNPJ 11222333000181, Feira de Santana-BA. Em cada `prod`: cProd, cEAN, cEANTrib, xProd (maiúsculas), NCM, CFOP 5405, uCom "UN", qCom com 4 casas ("10.0000"), vUnCom com 10 casas, vProd; e `<med><cProdANVISA>13 dígitos</cProdANVISA><vPMC>…</vPMC></med>` e `<rastro><nLote>…</nLote><qLote>…</qLote><dFab>AAAA-MM-DD</dFab><dVal>AAAA-MM-DD</dVal></rastro>`.
   - `nfe-basica.xml`: 3 itens com EAN de produtos que EXISTEM no seed (copie EAN, nome e registro ANVISA de lá), 1 rastro cada.
   - `nfe-dois-lotes.xml`: 1 item com 2 `<rastro>` (qLote 6 e 4, qCom 10).
