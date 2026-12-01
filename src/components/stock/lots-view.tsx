@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/ui/action-error";
 import { actionQuery } from "@/lib/ui/queries";
 import { cn } from "@/lib/utils";
-import { LotDrawer } from "./lot-drawer";
+import { LotDrawer, type LotRef } from "./lot-drawer";
 import { WriteOffExpiredDialog } from "./write-off-expired-dialog";
 
 const STATUS_ORDER: ExpiryStatus[] = ["expired", "critical", "warning", "ok"];
@@ -40,6 +40,11 @@ export function parseStatusParam(value: string | null): ExpiryStatus[] {
     .filter((r) => r.success)
     .map((r) => r.data);
   return STATUS_ORDER.filter((s) => valid.includes(s));
+}
+
+/** ?q= da URL → busca válida no contrato (trim, máx. 100). */
+export function qFromParam(value: string | null): string | undefined {
+  return value?.trim().slice(0, 100) || undefined;
 }
 
 const EMPTY_PAGE = { rows: [] as LotRow[], total: 0, page: 1, pageSize: 25 };
@@ -77,11 +82,15 @@ export function LotsView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const statuses = useMemo(() => parseStatusParam(searchParams.get("status")), [searchParams]);
-  const [query, setQuery] = useState<PageQuery>(() => {
-    const q = searchParams.get("q")?.trim().slice(0, 100) || undefined;
-    return { page: 1, pageSize: 25, sort: [{ id: "expires_on", desc: false }], q };
-  });
-  const [selected, setSelected] = useState<LotRow | null>(null);
+  const urlQ = qFromParam(searchParams.get("q"));
+  const [query, setQuery] = useState<PageQuery>({ page: 1, pageSize: 25, sort: [{ id: "expires_on", desc: false }], q: urlQ });
+  // ?q= mudou com a tela montada (ex.: outro link de /alertas): aplica a busca e volta à página 1.
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
+  if (prevUrlQ !== urlQ) {
+    setPrevUrlQ(urlQ);
+    setQuery((q) => ({ ...q, q: urlQ, page: 1 }));
+  }
+  const [selected, setSelected] = useState<LotRef | null>(null);
   const [writeOffOpen, setWriteOffOpen] = useState(false);
 
   const input = { ...query, expiry_status: statuses.length ? statuses : undefined, only_with_balance: true };
@@ -182,7 +191,7 @@ export function LotsView() {
           { header: "Saldo", accessor: (r) => r.balance },
         ]}
         getRowId={(r) => r.lot_id}
-        onRowClick={setSelected}
+        onRowClick={(r) => setSelected({ lot_id: r.lot_id, product_id: r.product_id, lot_number: r.lot_number })}
         rowActionLabel={(r) => `Ver extrato do lote ${r.lot_number} de ${r.product_name}`}
       />
 

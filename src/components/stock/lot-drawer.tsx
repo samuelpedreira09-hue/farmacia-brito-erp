@@ -21,10 +21,19 @@ import { callAction } from "@/lib/ui/api";
 import { actionQuery, invalidateStockViews } from "@/lib/ui/queries";
 import { cn } from "@/lib/utils";
 
+/** Identidade do lote aberto (sem saldo: o saldo vem sempre da consulta atual). */
+export interface LotRef {
+  lot_id: string;
+  product_id: string;
+  lot_number: string;
+}
+
 interface LotDrawerProps {
-  lot: LotRow | null;
+  lot: LotRef | null;
   onOpenChange: (open: boolean) => void;
 }
+
+export const STATEMENT_PAGE_SIZE = 100;
 
 /** Pode estornar: não é estorno e ainda não foi estornado (o banco revalida). */
 export function canReverse(mv: MovementRow, all: MovementRow[]): boolean {
@@ -32,31 +41,63 @@ export function canReverse(mv: MovementRow, all: MovementRow[]): boolean {
   return !all.some((other) => other.reverses_movement_id === mv.id);
 }
 
-export function LotDrawer({ lot, onOpenChange }: LotDrawerProps) {
-  const open = lot !== null;
+export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
+  const open = ref !== null;
+  // Detalhe atual do lote (inclusive saldo 0): stock.listLots sem only_with_balance, filtrado pelo número
+  // do lote e pelo produto. É invalidado junto com o grupo "stock" após o estorno.
+  const detail = useQuery({
+    ...actionQuery("stock.listLots", {
+      product_id: ref?.product_id,
+      q: ref?.lot_number,
+      only_with_balance: false,
+      page: 1,
+      pageSize: 20,
+      sort: [{ id: "expires_on", desc: false }],
+    }),
+    enabled: open,
+    select: (page) => page.rows.find((row) => row.lot_id === ref?.lot_id) ?? null,
+  });
   const movements = useQuery({
     ...actionQuery("stock.listMovements", {
-      lot_id: lot?.lot_id,
+      lot_id: ref?.lot_id,
       page: 1,
-      pageSize: 100,
+      pageSize: STATEMENT_PAGE_SIZE,
       sort: [{ id: "occurred_at", desc: true }],
     }),
     enabled: open,
   });
   const [reversing, setReversing] = useState<MovementRow | null>(null);
   const rows = movements.data?.rows ?? [];
+  const totalMovements = movements.data?.total ?? 0;
+  const lot: LotRow | null | undefined = detail.data;
 
   return (
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      title={lot ? `Lote ${lot.lot_number}` : "Lote"}
+      title={ref ? `Lote ${ref.lot_number}` : "Lote"}
       description={lot?.product_name}
       size="lg"
     >
-      {lot && (
+      {ref && (
         <div className="space-y-5">
-          <dl className="grid grid-cols-2 gap-3 text-sm">
+          {detail.isPending ? (
+            <div className="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Carregando lote">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
+              ))}
+            </div>
+          ) : detail.isError || !lot ? (
+            <div role="alert" className="flex flex-col items-start gap-2 rounded-lg border border-expiry-expired-border bg-expiry-expired-bg/40 p-3 text-sm">
+              <p>{detail.isError ? errorMessage(detail.error, "Não foi possível carregar o lote.") : "Lote não encontrado."}</p>
+              <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>
+                <RotateCw className="size-3.5" aria-hidden="true" />
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+          <>
+          <dl className="grid grid-cols-2 gap-3 text-sm" data-slot="lot-detail">
             <div>
               <dt className="text-xs text-muted-foreground">Validade</dt>
               <dd className="mt-1">
@@ -65,7 +106,10 @@ export function LotDrawer({ lot, onOpenChange }: LotDrawerProps) {
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Saldo</dt>
-              <dd className="mt-1 text-lg font-semibold tabular">{formatQuantity(lot.balance)} un.</dd>
+              <dd className="mt-1 text-lg font-semibold tabular" data-slot="lot-balance">
+                {formatQuantity(lot.balance)} un.
+                {detail.isFetching && <span className="ml-2 text-xs font-normal text-muted-foreground">atualizando…</span>}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Classificação</dt>
@@ -78,12 +122,27 @@ export function LotDrawer({ lot, onOpenChange }: LotDrawerProps) {
               <dd className="mt-1">{lot.location ?? "—"}</dd>
             </div>
           </dl>
+          {lot.balance === 0 && (
+            <p role="status" data-slot="lot-zeroed" className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+              Lote sem saldo: ele sai da lista de lotes com saldo, mas o extrato continua disponível.
+            </p>
+          )}
+          </>
+          )}
 
           <section aria-labelledby="lot-statement-title">
             <h3 id="lot-statement-title" className="text-sm font-semibold text-foreground">
               Extrato de movimentações
             </h3>
-            <p className="text-xs text-muted-foreground">Saldo = soma das movimentações. Correção só por estorno.</p>
+            <p className="text-xs text-muted-foreground">
+              Saldo = soma das movimentações. Correção só por estorno.
+              {totalMovements > STATEMENT_PAGE_SIZE && (
+                <span data-slot="statement-truncated">
+                  {" "}
+                  Mostrando os {STATEMENT_PAGE_SIZE} movimentos mais recentes de {formatQuantity(totalMovements)}.
+                </span>
+              )}
+            </p>
 
             <div className="mt-3">
               {movements.isPending ? (
