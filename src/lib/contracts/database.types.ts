@@ -36,6 +36,9 @@ import type {
   SaleStatus,
 } from "./enums";
 
+/** Converte interface em tipo objeto simples (interfaces não satisfazem Record<string, unknown> do supabase-js). */
+type Plain<T> = { [K in keyof T]: T[K] };
+
 type Generated = "id" | "created_at" | "updated_at";
 type Table<Row, Defaults extends keyof Row = never> = {
   Row: Row;
@@ -81,9 +84,9 @@ export interface Database {
       lot_balances: { Row: LotBalance; Relationships: [] };
       product_stock: { Row: ProductStock; Relationships: [] };
       /** Lotes & Validade paginável: LotRow + product_active + search_text (minúsculo, sem acento-normalização). */
-      v_lot_rows: { Row: LotRow & { product_active: boolean; search_text: string }; Relationships: [] };
+      v_lot_rows: { Row: Plain<LotRow> & { product_active: boolean; search_text: string }; Relationships: [] };
       /** Extrato paginável: MovementRow + search_text. */
-      v_movement_rows: { Row: MovementRow & { search_text: string }; Relationships: [] };
+      v_movement_rows: { Row: Plain<MovementRow> & { search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
