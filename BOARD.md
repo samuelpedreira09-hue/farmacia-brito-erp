@@ -4,7 +4,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 
 ## Estado
 - Fase atual: **F1 (paralelo)**. F0 concluída e no `main`.
-- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3 FRONTEND (Antigravity) em C:\fb-frontend · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
+- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend — substitui o T3 FRONTEND (Antigravity), sem cota até ~08/12/2026 (fica parado no canvas) · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
 - Antes de começar: `git merge main` no seu worktree, depois `pnpm install`.
 - Comandos de verificação (todos devem passar na entrega): `pnpm typecheck` · `pnpm lint` · `pnpm test`.
 - Leitura obrigatória: AGENTS.md, DECISIONS.md (ADR-003 a 007), `/src/lib/contracts/*`, `supabase/migrations/*`.
