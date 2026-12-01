@@ -107,3 +107,10 @@ Migração `20261203000100_f3_dispensation.sql`, testada em PGlite (`tests/db/f3
 - Tipo de receita por produto: lista A → notificação A; B1/B2 → notificação B; C/D → controle especial; antimicrobiano → receita de antimicrobiano ou controle especial; GLP-1 → controle especial ou receita simples retida. Validade: 30 dias (antimicrobiano: 10). Listas A e B exigem CPF do paciente e o número da notificação. Produto que não exige receita é recusado ("venda pelo Balcão").
 - Escrituração: view `v_controlled_ledger` (movimentos de controlados e antimicrobianos com lote, NF e receita), base do XML do SNGPC (próxima tarefa da F3).
 - Não modelado ainda (perguntar ao RT): limites de quantidade por receita (ex.: 60 dias de tratamento nas listas B/C), receita de outra UF para lista A, dispensação parcial.
+
+## ADR-020 — SNGPC: o que o layout oficial exige do modelo · 2026-12-01 · PROPOSTO (aguarda decisões do usuário/RT)
+Referência: `docs/sngpc/layout-v2.md` (Guia SNGPC v2.3 da Anvisa, lido em 01/12/2026). Pontos que mudam o modelo:
+1. **Unidade de escrituração = embalagem** (`st_UnidadeMedidaMedicamento`: 1 caixa, 2 frasco; quantidades inteiras). Proposta: para controlado e antimicrobiano, o estoque é contado na EMBALAGEM. Na importação da NF-e, o fator fica 1 para essas classes, e o produto ganha `sngpc_unit` (caixa/frasco). Fracionamento fica fora (é regime próprio).
+2. **Receita/comprador:** adicionar `usage` (humano/veterinário), `buyer_document_type`, `buyer_document_issuer` e `buyer_document_uf`; tornar obrigatórios os dados do comprador para controlado e os do paciente (nome, idade/unidade, sexo) para antimicrobiano; `prolonged_use` por item de antimicrobiano.
+3. **Enums:** incluir `notification_special` (Notificação de Receita Especial, código 3) e trocar `OTHER` por `RMS` no conselho; motivo de perda com os 9 códigos oficiais.
+4. **Transmissão:** gerar o XML (iso-8859-1, `urn:sngpc-schema`) + .zip; o envio usa a API nova da Anvisa (set/2025). Conferir o XSD vigente na API antes de implementar.
