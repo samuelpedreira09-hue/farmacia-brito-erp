@@ -18,7 +18,11 @@ const qty = z.number().int().positive("Quantidade deve ser maior que zero");
 // F1 — Movimentações, saldo, FEFO, alertas (T2)
 // =====================================================================
 
-/** stock.registerEntry — cria (ou reaproveita) o lote e lança movimento 'entry'. Papéis: admin, pharmacist, stock_keeper */
+/**
+ * stock.registerEntry — cria (ou reaproveita) o lote e lança movimento 'entry' numa transação: `rpc('register_entry')`.
+ * Papéis: admin, pharmacist, stock_keeper. lot_number é normalizado (trim + maiúsculas).
+ * Mesmo produto + lote com validade (ou fabricação informada) diferente → BUSINESS_RULE (P0001).
+ */
 export const registerEntryInput = z
   .object({
     product_id: uuid,

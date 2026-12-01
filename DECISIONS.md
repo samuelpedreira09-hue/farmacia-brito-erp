@@ -43,3 +43,8 @@ Decisão conservadora a confirmar: antimicrobianos seguem a mesma regra de contr
 
 ## ADR-007 — Contratos · 2026-12-01 · aceito
 `/src/lib/contracts`: enums, entities (Zod das linhas), api (input/output das actions + registro `ACTIONS`), result (`ActionResult<T>`, `Page<T>`, paginação), expiry (regra de faixas, igual ao SQL), format (BRL/data/fuso), database.types (provisório). Actions em `/src/server/actions/<grupo>.ts` com "use server", sempre retornando `ActionResult`.
+
+## ADR-008 — Entrada atômica (register_entry) · 2026-12-01 · aceito
+Pedido do T2: criar/reusar lote e lançar a entrada eram duas chamadas, e uma falha no movimento deixava o lote e a auditoria gravados. Nova RPC `register_entry` (migração 0300, security invoker): faz as duas coisas numa transação e retorna `{lot, movement, lot_created}`.
+Regra: o número do lote é normalizado (trim + maiúsculas). Mesmo produto + lote com validade diferente, ou com fabricação diferente quando informada, é REJEITADO (P0001 → BUSINESS_RULE). Um lote tem uma única validade; divergência indica erro de digitação ou de NF.
+A importação de NF-e (F2) deve usar a mesma RPC, passando `p_nfe_import_id`.
