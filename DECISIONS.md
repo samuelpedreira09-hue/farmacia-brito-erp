@@ -55,3 +55,8 @@ A importação de NF-e (F2) deve usar a mesma RPC, passando `p_nfe_import_id`.
 - Os alertas de validade (`expired_with_stock`, `expiry_critical`, `expiry_warning`) são por lote com saldo > 0 e valem para qualquer produto, inclusive inativo, porque o estoque físico precisa ser retirado ou vendido.
 - Saldo vendável não conta lotes vencidos. Um produto que só tem lote vencido gera ruptura (se tiver mínimo) e um `expired_with_stock` por lote.
 - `products.search` e `products.getByEan`: só produtos ativos.
+
+## ADR-010 — Leituras paginadas no Postgres · 2026-12-01 · aceito
+Listas (`stock.listLots`, `stock.listMovements` e as próximas) paginam, ordenam e filtram NO BANCO, com `.range()`, `.order()`, `.ilike('search_text', ...)` e `select('*', { count: 'exact' })`. É proibido carregar a tabela inteira e paginar em memória: `stock_movements` cresce a cada venda.
+Views de apoio (migração 0400, security_invoker): `v_lot_rows` (contrato LotRow, mais `product_active` e `search_text`) e `v_movement_rows` (MovementRow, mais `search_text`). Ordenação permitida só por colunas da view (whitelist no T2).
+Mensagens de erro: para SQLSTATE P0001–P0005, a action repassa `error.message` do banco, que já vem em pt-BR e com detalhes (lote, datas). Para os demais códigos, usa a mensagem genérica, para não vazar detalhes internos.
