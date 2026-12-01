@@ -56,10 +56,11 @@ export interface Database {
       manufacturers: Table<Manufacturer, "cnpj">;
       suppliers: Table<Supplier, "trade_name" | "state_registration" | "phone" | "email" | "address" | "active">;
       products: Table<
-        Product,
+        /** search_name / search_ingredient: colunas GERADAS (search_normalize); nunca enviar no insert/update. */
+        Product & { search_name: string; search_ingredient: string },
         | "ean" | "active_ingredient" | "manufacturer_id" | "presentation" | "anvisa_registry" | "ncm"
         | "classification" | "controlled_list" | "cost_price" | "sale_price" | "pmc" | "min_stock"
-        | "location_aisle" | "location_shelf" | "active"
+        | "location_aisle" | "location_shelf" | "active" | "search_name" | "search_ingredient"
       >;
       lots: Table<Lot, "manufactured_on" | "supplier_id" | "nfe_import_id" | "invoice_number" | "unit_cost" | "created_by">;
       stock_movements: Table<

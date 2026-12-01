@@ -32,12 +32,12 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - depende de: F1-T3-01/02 em review
 
 ## F1 — T3 FRONTEND
-[F1-T3-01] [T3] [doing] Shell do app: sidebar, topbar, Ctrl+K, providers
+[F1-T3-01] [T3] [review] Shell do app: sidebar, topbar, Ctrl+K, providers
 - contexto: grupo de rotas `src/app/(app)/` com layout do shell e páginas placeholder para todos os itens do menu (Visão geral `/`, `/estoque/produtos`, `/estoque/lotes`, `/estoque/entradas`, `/estoque/inventario`, `/balcao`, `/controlados`, `/relatorios`, `/configuracoes`). Sidebar recolhível (estado salvo em localStorage, ícones lucide, item ativo com `layoutId`), topbar com busca global, paleta Ctrl+K (busca produto por nome/princípio ativo/EAN usando mock tipado `SearchProductsOutput` em `src/lib/ui/mocks/`; navegação para telas), atalhos F2 (foca busca) e F4 (nova entrada). Providers: TanStack Query, `MotionConfig reducedMotion="user"` + `LazyMotion features={domAnimation}` (use `m.*`, não `motion.*`), tema claro/escuro por classe `.dark` no `<html>` sem dependência nova. Pode refinar `src/styles/tokens.css` sem renomear tokens e mantendo o contraste AA. Mover a home atual (`src/app/page.tsx`) para dentro do grupo.
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/styles/**, src/lib/ui/**, src/hooks/**, components.json; package.json/pnpm-lock.yaml só para `cmdk`/`sonner` (ADR-003)
 - critério de aceite: navegação completa por teclado; prints em 1366x768, 1920x1080 e tablet (claro e escuro) anexados em `docs/screens/F1-T3-01/`; typecheck/lint/test verdes; `pnpm build` ok.
 - depende de: F0-03
-[F1-T3-02] [T3] [doing] Componentes base
+[F1-T3-02] [T3] [review] Componentes base
 - contexto: em `src/components/`: `DataTable` (TanStack Table v9; recebe `Page<T>` e emite `PageQuery` — paginação/ordenação no servidor; densidade confortável/compacta via `--row-h-*`; colunas configuráveis; filtros salvos em localStorage; exportar CSV (`;` separador, BOM UTF-8 para Excel pt-BR); skeleton; estado vazio com ação; sem animação em linhas), `BadgeValidade` (usa `getExpiryStatus` + `expiryLabel` dos contratos; sempre cor + ícone + texto), `BadgeClasse` (tarja vermelha, controlado com lista, antimicrobiano, GLP-1), `KpiCard` (contador animado via motion value / AnimateNumber; stagger só no 1º carregamento), `Drawer` lateral (AnimatePresence, foco preso, Esc fecha), `ScannerInput` (autofoco, detecta leitor USB: teclas rápidas + Enter; valida EAN com dígito verificador; pulso verde no sucesso, tremida curta no erro; 150–250 ms). Página de vitrine `src/app/(app)/dev/componentes/page.tsx` com todos os estados.
 - arquivos permitidos: os mesmos de F1-T3-01, mais tests/ui/**
 - critério de aceite: testes Vitest (projeto `dom`) de BadgeValidade (4 faixas + "vence hoje"), ScannerInput (leitura válida/ inválida) e DataTable (vazio, skeleton, CSV); prints da vitrine nos 3 tamanhos; typecheck/lint/test verdes.
