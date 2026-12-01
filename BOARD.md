@@ -104,6 +104,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes do parser (uTrib UN com qTrib = 12 × qCom → fator 12; uTrib CX → 1; divisão não inteira → 1); integração confirm com fator corrigido; venda de GLP-1 → RT_REQUIRED; typecheck/lint/test verdes.
 - depende de: migração 20261202000300 (no main e no Supabase)
+[F2-T2-07] [T2] [todo] stock.listLots com filtro lot_id (contrato f7f8205) + 1 teste — destrava o Drawer do lote (F2-T3-02)
 [F2-T2-05] [T2] [doing] Reviews das entregas do T3B (F2-T3-*), como na F1. Direto ao T3B, com cópia ao Maestro.
 
 ## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
@@ -113,7 +114,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
 - depende de: F2-T2-01
-[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (review 1 em 10330cb: parser de número BRL/inteiro, prévia da baixa no escopo completo, Drawer do lote desatualizado; prints aguardam credenciais)
+[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (review 2 em b4e0270: falta o Drawer por lot_id exato, que depende da F2-T2-07; prints aguardam credenciais)
 - contexto: `/estoque/produtos` (DataTable com products.list; filtros por classificação/ativo/abaixo do mínimo; Drawer com products.get: dados, BadgeClasse, saldo, lotes FEFO com BadgeValidade; botão Novo/Editar → formulário RHF com createProductInput/updateProductInput; preços desabilitados para quem não é admin, com dica). `/estoque/lotes` (stock.listLots; filtro por faixa; ação "Baixar vencidos" com confirmação → stock.writeOffExpired, mostrando os controlados pulados por exigir RT; Drawer com extrato stock.listMovements e ação Estornar com motivo). `/alertas` (nova rota + item na sidebar: alerts.list agrupado por tipo, link para o produto/lote).
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
