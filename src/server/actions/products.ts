@@ -1,8 +1,8 @@
 "use server";
 
 import { getByEanInput, searchProductsInput, type GetByEanOutput } from "@/lib/contracts";
-import { rankProducts, toSearchHits } from "../catalog/search";
-import { readPages } from "../read-pages";
+import { toSearchHits } from "../catalog/search";
+import { searchCatalogProducts } from "../catalog/repository";
 import { ActionError, required, runAction, unwrap } from "./run-action";
 
 export async function searchProducts(input: unknown) {
@@ -10,10 +10,7 @@ export async function searchProducts(input: unknown) {
     if (data.limit < 0) throw new ActionError("VALIDATION", "O limite deve ser maior ou igual a zero.");
     if (data.limit === 0) return [];
 
-    const products = await readPages((from, to) => db.from("products")
-      .select("id,ean,name,active_ingredient,presentation,classification,sale_price,active")
-      .eq("active", true).order("id").range(from, to));
-    const matches = rankProducts(products, data.q, data.limit);
+    const matches = await searchCatalogProducts(db, data.q, data.limit);
     if (matches.length === 0) return [];
 
     const stock = required(await unwrap(db.from("product_stock")
@@ -24,7 +21,7 @@ export async function searchProducts(input: unknown) {
 
 export async function getByEan(input: unknown) {
   return runAction(getByEanInput, input, async (db, data): Promise<GetByEanOutput> => {
-    const product = await unwrap(db.from("products").select("*").eq("ean", data.ean).eq("active", true).maybeSingle());
+    const product = await unwrap(db.from("products").select("id,ean,name,active_ingredient,manufacturer_id,presentation,anvisa_registry,ncm,classification,controlled_list,cost_price,sale_price,pmc,min_stock,location_aisle,location_shelf,active,created_at,updated_at").eq("ean", data.ean).eq("active", true).maybeSingle());
     if (!product) return null;
     const stock = required(await unwrap(db.from("product_stock").select("*").eq("product_id", product.id).maybeSingle()));
     return { ...product, stock };

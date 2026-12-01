@@ -1,7 +1,7 @@
 import type { ProductSearchHit, ProductStock } from "@/lib/contracts";
 import { normalizeSearch } from "../normalize-search";
 
-type SearchProduct = Pick<ProductSearchHit, "id" | "ean" | "name" | "active_ingredient" | "presentation" | "classification" | "sale_price"> & { active: boolean };
+export type SearchProduct = Pick<ProductSearchHit, "id" | "ean" | "name" | "active_ingredient" | "presentation" | "classification" | "sale_price"> & { active: boolean };
 
 export function rankProducts(products: readonly SearchProduct[], q: string, limit: number) {
   const term = normalizeSearch(q).trim();
