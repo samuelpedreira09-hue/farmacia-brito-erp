@@ -105,7 +105,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes do parser (uTrib UN com qTrib = 12 × qCom → fator 12; uTrib CX → 1; divisão não inteira → 1); integração confirm com fator corrigido; venda de GLP-1 → RT_REQUIRED; typecheck/lint/test verdes.
 - depende de: migração 20261202000300 (no main e no Supabase)
-[F2-T2-07] [T2] [todo] stock.listLots com filtro lot_id (contrato f7f8205) + 1 teste — destrava o Drawer do lote (F2-T3-02)
+[F2-T2-07] [T2] [done] (2d8ba64, no main) stock.listLots com filtro lot_id (contrato f7f8205) + 1 teste — destrava o Drawer do lote (F2-T3-02)
 [F2-T2-05] [T2] [doing] Reviews das entregas do T3B (F2-T3-*), como na F1. Direto ao T3B, com cópia ao Maestro.
 
 ## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
@@ -157,12 +157,12 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 ## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
 [F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
 [F3-T1-02] [T1] [doing] SNGPC: layout XML da ANVISA + migração de exportação; Relatórios; Usuários/permissões; Auditoria (contratos antes de delegar)
-[F3-T2-01] [T2] [doing] Actions de dispensação
+[F3-T2-01] [T2] [review] Actions de dispensação (APROVADO em e541008; merge com a integração da F3-T3-01)
 - contexto: `dispensation.create` (valida com createDispensationInput; para cada item, planeja FEFO só com lotes não vencidos e com saldo, igual à venda; shortfall → INSUFFICIENT_STOCK; chama rpc create_dispensation com as alocações), `dispensation.finalize` (rpc finalize_dispensation; P0003 → RT_REQUIRED), `dispensation.cancel`, `dispensation.list` (DispensationRow, paginação no banco; pendentes primeiro; junte profiles, prescriptions e dispensation_items/lots/products). Mensagens do banco repassadas (ADR-010).
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite: fluxo completo balconista → RT, lista B sem CPF → BUSINESS_RULE, finalizar por balconista → RT_REQUIRED, receita vencida, GLP-1 com receita comum; typecheck/lint/test verdes.
 - depende de: F3-T1-01
-[F3-T3-01] [T3B] [review] Tela de Controlados (dispensação com receita) — 71470ab; Maestro: regras espelhadas OK; merge só com a F3-T2-01 (senão o main falha fechado)
+[F3-T3-01] [T3B] [doing] Tela de Controlados (dispensação com receita) — review 1: limite de 20 itens + safeParse antes do envio; integração com feat/backend + Drawer por lot_id
 - contexto: rota `/controlados` com 2 abas. (1) "Nova dispensação" (balconista, RT, admin): itens por ScannerInput/Ctrl+K, aceitando SÓ controlled/antimicrobial/glp1 (produto livre → "Venda pelo Balcão"); quantidade inteira 1–999; formulário da receita com RHF + `prescriptionInputSchema` (api-f3.ts): tipo de receita com PRESCRIPTION_KIND_LABEL, filtrando os tipos aceitos pelos itens (espelhe public.required_prescription_kinds: A1–A3 → notificação A; B1/B2 → notificação B; demais listas → controle especial; antimicrobiano → antimicrobiano ou controle especial; GLP-1 → controle especial ou simples); prescritor (nome, conselho, número, UF); paciente (nome; CPF com isValidCpf de @/lib/validators, obrigatório se houver item de lista A/B, junto com o nº da notificação); data da receita dd/mm/aaaa (não futura; aviso de validade: 30 dias, ou 10 para antimicrobiano); comprador opcional. Enviar → dispensation.create → toast "Dispensação registrada — aguardando o farmacêutico RT". (2) "Fila do RT": DataTable de dispensation.list (pendentes primeiro; busca por paciente/prescritor/produto), com Drawer de detalhe; "Finalizar" só aparece habilitado para pharmacist (os demais veem "Aguardando o RT"), "Cancelar" só em pendente; useSingleFlight nos dois. Erros do banco em pt-BR (receita vencida, tipo incompatível, CPF faltando).
 - ATENÇÃO: o ADR-020 (SNGPC) pode acrescentar campos à receita (uso humano/veterinário, documento do comprador com tipo/órgão/UF, uso prolongado). Monte o formulário em seções para encaixar sem refazer.
 - dados: dispensation.create/finalize/cancel/list ainda estão com o T2 (F3-T2-01); use mocks tipados com a MESMA assinatura do contrato e troque quando sair.
