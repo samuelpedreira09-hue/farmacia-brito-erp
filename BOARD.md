@@ -15,17 +15,17 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 [F0-03] [T1] [done] Schema + RLS (`supabase/migrations`), contratos (`src/lib/contracts`), tokens (`src/styles/tokens.css`), harness PGlite (`tests/db`)
 
 ## F1 — T2 BACKEND
-[F1-T2-01] [T2] [doing] Serviço de movimentações, saldo e FEFO (review 1: mudanças pedidas — paginação no banco, mensagens do banco)
+[F1-T2-01] [T2] [review] Serviço de movimentações, saldo e FEFO (review 2 aprovado; merge junto com F1-T2-02)
 - contexto: implementar as actions `stock.*` de `src/lib/contracts/api.ts` (registro `ACTIONS`). Separar: (a) domínio puro `src/server/stock/fefo.ts` — `planFefo(lots: {id, lot_number, expires_on, created_at, balance}[], quantity, today): PlanFefoOutput` (ADR-005: ignora vencidos e saldo ≤ 0; ordem expires_on, created_at, lot_number); (b) repositório Supabase `src/server/stock/repository.ts`; (c) actions `src/server/actions/stock.ts` ("use server", validam input com Zod do contrato, retornam `ActionResult`, traduzem SQLSTATE com `PG_ERROR_MAP`, mensagens pt-BR). Gravação sempre via `rpc('register_movements')`. Estorno via `reverses_movement_id`. `writeOffExpired` pula controlados se o usuário não for RT e lista em `skipped_rt_required`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes Vitest unitários do FEFO + integração em PGlite (importe `tests/db/harness.ts`; não altere tests/db) cobrindo: lote vencendo hoje (vendável), lote vencido (ignorado/bloqueado), saldo que ficaria negativo (falha inteira, nada gravado), dois lotes com a mesma validade (desempate determinístico), estorno (saldo volta; estornar estorno falha), venda que consome mais de um lote (movimentos por lote, soma = quantidade), shortfall. typecheck/lint/test verdes.
 - depende de: F0-03
-[F1-T2-02] [T2] [doing] Alertas + busca de produtos
+[F1-T2-02] [T2] [doing] Alertas + busca de produtos (review 1: busca no banco, ADR-011)
 - contexto: `alerts.list` (expired_with_stock, expiry_critical, expiry_warning, below_min, out_of_stock; usa limiares de `settings`; severidade: expired/out_of_stock=high, critical/below_min=medium, warning=low), `products.search` (EAN exato primeiro; depois nome/princípio ativo por prefixo e por contém, case/acento-insensível no TS se preciso), `products.getByEan`. Actions em `src/server/actions/alerts.ts` e `src/server/actions/products.ts`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes de integração em PGlite para cada tipo de alerta e para a ordem da busca; typecheck/lint/test verdes.
 - depende de: F1-T2-01 (pode começar em paralelo)
-[F1-T2-03] [T2] [todo] Review das entregas do T3 (F1-T3-01 e F1-T3-02)
+[F1-T2-03] [T2] [doing] Review das entregas do T3 (F1-T3-01 e F1-T3-02)
 - contexto: revisar tipos, uso dos contratos, chamadas à API (mocks compatíveis com os schemas), tratamento de erro (`ActionResult`), loading, estados vazios. Mandar o review direto ao T3 (`maestri ask "T3 FRONTEND" ...`) com cópia ao Maestro.
 - arquivos permitidos: nenhum (só leitura de C:\fb-frontend)
 - critério de aceite: lista de achados bloqueantes / não bloqueantes enviada.
