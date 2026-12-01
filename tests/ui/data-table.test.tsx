@@ -155,6 +155,7 @@ describe("DataTable — erro, página fora do intervalo e PageQuery emitido", ()
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar os lotes.");
     expect(screen.queryByText("Sem lotes")).not.toBeInTheDocument();
     expect(screen.queryByText("0 registros")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Próxima página" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

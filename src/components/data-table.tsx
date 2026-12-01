@@ -688,7 +688,7 @@ export function DataTable<T extends RowData>({
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
         <p className="tabular" aria-live="polite">
-          {footerText ?? (loading ? "Carregando..." : "—")}
+          {footerText ?? (loading ? "Carregando..." : "Sem dados para exibir")}
         </p>
 
         <div className="flex items-center gap-2">
@@ -701,7 +701,7 @@ export function DataTable<T extends RowData>({
               variant="outline"
               size="icon-sm"
               aria-label="Página anterior"
-              disabled={loading || data.page <= 1}
+              disabled={loading || Boolean(error) || data.page <= 1}
               onClick={() =>
                 onQueryChange({
                   ...query,
@@ -716,7 +716,7 @@ export function DataTable<T extends RowData>({
               variant="outline"
               size="icon-sm"
               aria-label="Próxima página"
-              disabled={loading || data.page >= totalPages}
+              disabled={loading || Boolean(error) || data.page >= totalPages}
               onClick={() =>
                 onQueryChange({
                   ...query,
