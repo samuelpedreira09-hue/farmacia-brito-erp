@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -228,5 +228,31 @@ describe("Baixar vencidos — prévia do escopo completo", () => {
     await user.click(within(alert).getByRole("button", { name: "Tentar novamente" }));
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Baixar vencidos" })).toBeEnabled());
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("Baixar vencidos — guard contra clique duplo", () => {
+  it("dois cliques no mesmo tick → um único stock.writeOffExpired", async () => {
+    const user = userEvent.setup();
+    let resolveWriteOff: (v: ActionResult<unknown>) => void = () => {};
+    callAction.mockImplementation(async (name) => {
+      if (name === "stock.listLots") return { ok: true, data: { rows: [DIPIRONA], total: 1, page: 1, pageSize: 200 } };
+      if (name === "stock.writeOffExpired") return new Promise<ActionResult<unknown>>((r) => (resolveWriteOff = r));
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    renderHarness();
+    await user.click(screen.getByRole("button", { name: "Baixar vencidos" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("1 lote vencido"));
+    const confirm = within(dialog).getByRole("button", { name: "Baixar vencidos" });
+    act(() => {
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+    });
+    const calls = () => callAction.mock.calls.filter(([n]) => n === "stock.writeOffExpired").length;
+    await waitFor(() => expect(calls()).toBe(1));
+    resolveWriteOff({ ok: true, data: { movements: [MOVEMENT], skipped_rt_required: [] } });
+    await screen.findByRole("alertdialog", { name: "Baixa de vencidos concluída" });
+    expect(calls()).toBe(1);
   });
 });
