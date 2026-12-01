@@ -71,7 +71,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 [F2-T1-02] [T1] [todo] Merge e revisão de cada entrega; conferência dos tipos gerados a cada migração (ADR-013)
 
 ## F2 — T2 BACKEND (máx. 2 em doing; ordem: 01+02, depois 03, depois 04)
-[F2-T2-01] [T2] [doing] Autenticação e sessão
+[F2-T2-01] [T2] [review] Autenticação e sessão (APROVADO no commit 215db29; merge junto com F2-T3-01, porque sem /login o proxy deixaria o main inutilizável)
 - contexto: actions `auth.signIn` (supabase.auth.signInWithPassword; mensagem pt-BR "E-mail ou senha incorretos" sem revelar qual), `auth.signOut`, `auth.getSession` (SessionInfo; perfil inativo → null). Proteção de rotas com o arquivo `src/proxy.ts` do Next 16 (confira nome/assinatura em node_modules/next/dist/docs): renova a sessão (@supabase/ssr) e redireciona quem não tem sessão para `/login?next=<rota>`. Liberar `/login`, assets e `/_next`. Usuário logado em `/login` → `/`.
 - arquivos permitidos: src/server/**, src/proxy.ts, tests/server/**
 - critério de aceite: testes unitários do proxy (rota protegida sem sessão → redirect; /login liberado) e das actions com client mockado; typecheck/lint/test verdes.
@@ -100,12 +100,12 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
 - depende de: F2-T2-01
-[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas
+[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (parcial: camada de dados callAction + mocks no e0b631f; telas pendentes — T3B sem cota)
 - contexto: `/estoque/produtos` (DataTable com products.list; filtros por classificação/ativo/abaixo do mínimo; Drawer com products.get: dados, BadgeClasse, saldo, lotes FEFO com BadgeValidade; botão Novo/Editar → formulário RHF com createProductInput/updateProductInput; preços desabilitados para quem não é admin, com dica). `/estoque/lotes` (stock.listLots; filtro por faixa; ação "Baixar vencidos" com confirmação → stock.writeOffExpired, mostrando os controlados pulados por exigir RT; Drawer com extrato stock.listMovements e ação Estornar com motivo). `/alertas` (nova rota + item na sidebar: alerts.list agrupado por tipo, link para o produto/lote).
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
 - depende de: F2-T1-01
-[F2-T3-03] [T3B] [doing] Dashboard (Visão geral)
+[F2-T3-03] [T3B] [doing] Dashboard (Visão geral) (telas pendentes — T3B sem cota)
 - contexto: `/` com dashboard.getSummary: KPIs (KpiCard com contador animado: valor em estoque, vencendo 30/60/90, perdas do mês, rupturas), linha do tempo de vencimentos por semana (Recharts BarChart, 12 semanas, eixo dd/MM, tooltip BRL/unidades, cores dos tokens), "Ação hoje" (vencidos a retirar → /estoque/lotes?status=expired, abaixo do mínimo → /alertas, controlados pendentes → /controlados), top 10 parados (tabela compacta). Stagger só no 1º carregamento; refetch a cada 5 min.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
@@ -122,7 +122,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - depende de: F2-T2-04
 
 ## F2 — T4 SUPORTE
-[F2-T4-01] [T4] [doing] Fixtures de NF-e (XML) para testes
+[F2-T4-01] [T4] [done] Fixtures de NF-e (XML) para testes
 - contexto: criar 4 arquivos em `tests/fixtures/nfe/`, todos NF-e modelo 55, versão 4.00, com a estrutura `<nfeProc><NFe><infNFe Id="NFe{44 dígitos}" versao="4.00"><ide>…</ide><emit>…</emit><dest>…</dest><det nItem="1"><prod>…</prod><imposto/></det>…<total><ICMSTot><vNF>…</vNF></ICMSTot></total></infNFe></NFe></nfeProc>` (sem assinatura). Emitente: uma das distribuidoras de `supabase/seed/10_catalog.sql` (mesmo CNPJ, xNome, xFant, IE, enderEmit com xLgr, nro, xBairro, xMun, UF, CEP, fone). Destinatário: "FARMACIA BRITO LTDA", CNPJ 11222333000181, Feira de Santana-BA. Em cada `prod`: cProd, cEAN, cEANTrib, xProd (maiúsculas), NCM, CFOP 5405, uCom "UN", qCom com 4 casas ("10.0000"), vUnCom com 10 casas, vProd; e `<med><cProdANVISA>13 dígitos</cProdANVISA><vPMC>…</vPMC></med>` e `<rastro><nLote>…</nLote><qLote>…</qLote><dFab>AAAA-MM-DD</dFab><dVal>AAAA-MM-DD</dVal></rastro>`.
   - `nfe-basica.xml`: 3 itens com EAN de produtos que EXISTEM no seed (copie EAN, nome e registro ANVISA de lá), 1 rastro cada.
   - `nfe-dois-lotes.xml`: 1 item com 2 `<rastro>` (qLote 6 e 4, qCom 10).
@@ -133,7 +133,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: tests/fixtures/nfe/**
 - critério de aceite: os 4 arquivos abrem como XML válido (teste `tests/fixtures/nfe/fixtures.test.ts` que só lê cada arquivo e verifica: os 3 válidos contêm `<infNFe` com Id de 44 dígitos e ao menos 1 `<det`; o inválido não contém `<infNFe`; os EAN do nfe-basica existem em 10_catalog.sql). `pnpm test` verde.
 - depende de: —
-[F2-T4-02] [T4] [todo] README.md em pt-BR
+[F2-T4-02] [T4] [done] README.md em pt-BR
 - contexto: reescrever `README.md` da raiz com: o que é o sistema (1 parágrafo); stack (lista da AGENTS.md); como rodar (pnpm install, copiar .env.example → .env.local, pnpm dev, http://localhost:3000); scripts (`pnpm typecheck`, `lint`, `test`, `test:e2e`, `db:test`); estrutura de pastas (src/app, src/components, src/server, src/lib/contracts, supabase/migrations, supabase/seed, tests/*) com 1 linha cada; banco (Supabase; migrações testadas em PGlite; nunca commitar chaves); time de agentes (T1–T4, worktrees) e onde ficam BOARD.md e DECISIONS.md. Sem inventar comandos: use só os do package.json.
 - arquivos permitidos: README.md
 - critério de aceite: README renderiza sem erros de markdown; todos os comandos citados existem no package.json.
