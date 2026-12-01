@@ -15,7 +15,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 [F0-03] [T1] [done] Schema + RLS (`supabase/migrations`), contratos (`src/lib/contracts`), tokens (`src/styles/tokens.css`), harness PGlite (`tests/db`)
 
 ## F1 — T2 BACKEND
-[F1-T2-01] [T2] [doing] Serviço de movimentações, saldo e FEFO
+[F1-T2-01] [T2] [doing] Serviço de movimentações, saldo e FEFO (review 1: mudanças pedidas — paginação no banco, mensagens do banco)
 - contexto: implementar as actions `stock.*` de `src/lib/contracts/api.ts` (registro `ACTIONS`). Separar: (a) domínio puro `src/server/stock/fefo.ts` — `planFefo(lots: {id, lot_number, expires_on, created_at, balance}[], quantity, today): PlanFefoOutput` (ADR-005: ignora vencidos e saldo ≤ 0; ordem expires_on, created_at, lot_number); (b) repositório Supabase `src/server/stock/repository.ts`; (c) actions `src/server/actions/stock.ts` ("use server", validam input com Zod do contrato, retornam `ActionResult`, traduzem SQLSTATE com `PG_ERROR_MAP`, mensagens pt-BR). Gravação sempre via `rpc('register_movements')`. Estorno via `reverses_movement_id`. `writeOffExpired` pula controlados se o usuário não for RT e lista em `skipped_rt_required`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes Vitest unitários do FEFO + integração em PGlite (importe `tests/db/harness.ts`; não altere tests/db) cobrindo: lote vencendo hoje (vendável), lote vencido (ignorado/bloqueado), saldo que ficaria negativo (falha inteira, nada gravado), dois lotes com a mesma validade (desempate determinístico), estorno (saldo volta; estornar estorno falha), venda que consome mais de um lote (movimentos por lote, soma = quantidade), shortfall. typecheck/lint/test verdes.
