@@ -4,7 +4,7 @@
  * Dono: Maestro.
  */
 import { z } from "zod";
-import { appRoleSchema, controlledListSchema, productClassSchema } from "./enums";
+import { controlledListSchema, productClassSchema } from "./enums";
 import type { Lot, NfeImport, NfeImportItem, Product, ProductStock, Profile, Sale, SaleItem, StockMovement } from "./entities";
 import type { LotRow } from "./api";
 import { pageQuerySchema, type Page } from "./result";
@@ -96,9 +96,28 @@ export const createProductInput = productRules(z.object(productFields));
 export type CreateProductInput = z.infer<typeof createProductInput>;
 
 /** products.update — campos de preço só para admin (o banco rejeita com RT_REQUIRED/P0003 → mensagem pt-BR). */
-export const updateProductInput = productRules(
-  z.object({ id: uuid, active: z.boolean().optional(), ...productFields }).partial().required({ id: true }),
-);
+/**
+ * PATCH parcial: a regra controlado↔lista só é checada quando `classification` vem no patch
+ * (o estado final é garantido pela constraint do banco → VALIDATION). `controlled_list: null` limpa a lista.
+ */
+export const updateProductInput = z
+  .object({ id: uuid, active: z.boolean().optional(), ...productFields })
+  .partial()
+  .required({ id: true })
+  // Zod 4: .partial() preserva .default() — redefinimos sem default para o PATCH não inventar valores
+  .extend({
+    classification: productClassSchema.optional(),
+    controlled_list: controlledListSchema.nullable().optional(),
+    min_stock: z.number().int().nonnegative().optional(),
+  })
+  .refine((v) => v.classification === undefined || (v.classification === "controlled") === !!v.controlled_list, {
+    path: ["controlled_list"],
+    message: "Controlado exige a lista da Portaria 344/98 (e só controlado tem lista)",
+  })
+  .refine((v) => v.pmc === undefined || v.sale_price === undefined || v.sale_price <= v.pmc, {
+    path: ["sale_price"],
+    message: "Preço de venda não pode passar do PMC",
+  });
 export type UpdateProductInput = z.infer<typeof updateProductInput>;
 export type ProductMutationOutput = Product;
 
@@ -111,7 +130,8 @@ export type ListOptionsOutput = Option[];
 // =====================================================================
 /** nfe.upload — recebe o XML (texto), faz o parse no servidor, grava rascunho e sugere produtos. */
 export const uploadNfeInput = z.object({
-  xml: z.string().min(100, "Arquivo XML vazio ou inválido").max(5_000_000, "XML grande demais (máx. 5 MB)"),
+  // limite casado com experimental.serverActions.bodySizeLimit = 8mb em next.config.ts (ADR-017)
+  xml: z.string().min(100, "Arquivo XML vazio ou inválido").max(3_000_000, "XML grande demais (máx. 3 MB)"),
 });
 export type UploadNfeInput = z.infer<typeof uploadNfeInput>;
 

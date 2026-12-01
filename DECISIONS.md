@@ -88,3 +88,11 @@ Contratos: `src/lib/contracts/api-f2.ts` (`ACTIONS_F2`).
 - T2: `fast-xml-parser` (parse da NF-e 4.00; sem dependências nativas). Configure `ignoreAttributes: false` e `parseTagValue: false`, para que números e EAN permaneçam string e não percam zeros à esquerda.
 - T3B: componentes do shadcn via `pnpm dlx shadcn add <componente>` (select, dialog, tabs, form, popover, calendar, sheet etc.). Se o shadcn pedir um pacote novo além de @base-ui/react, cmdk e sonner, pergunte antes.
 - `recharts`, `react-hook-form`, `@hookform/resolvers` e `motion` já estão instalados.
+
+## ADR-016 — Usuários de desenvolvimento e seed no projeto real · 2026-12-01 · aceito
+Quatro usuários de dev no Supabase real, um por papel (gerente@, rt@, balcao@, estoque@ farmaciabrito.dev), com os mesmos UUIDs de `supabase/seed/00_users.sql`. As senhas são aleatórias, foram entregues ao usuário e NÃO ficam no repositório. O seed de catálogo e lotes foi carregado com `scripts/seed-remote.mts`: roda os seeds no PGlite e envia pela API logado como estoquista, então RLS, triggers e auditoria valem. Antes de usar o sistema em produção, apagar esses usuários e os dados de seed (ou criar um projeto de produção separado; recomendado).
+
+## ADR-017 — Pedidos do T2 na F2: view de produtos, RPCs e limite do upload de NF-e · 2026-12-01 · aceito
+- Migração `20261202000200_f2_views_rpcs.sql` (aplicada no Supabase): `v_product_rows` (ProductRow + manufacturer_id + search_text), `create_nfe_draft(p_import, p_items)` (cabeçalho + itens numa transação; o fornecedor é resolvido pelo CNPJ; `item_number` sequencial, um item por rastro), `cancel_sale(p_sale_id, p_reason)` (só no mesmo dia, em America/Bahia, e só o vendedor ou o admin; estorna cada movimento e marca cancelled).
+- Contrato `updateProductInput`: no Zod 4, `.partial()` preserva `.default()`. O PATCH redefine `classification` e `min_stock` sem default; `controlled_list` aceita null, para limpar a lista; a regra controlado↔lista só vale quando `classification` vem no patch. Teste: `src/lib/contracts/api-f2.test.ts`.
+- Upload da NF-e: as Server Actions limitam o corpo a 1 MB por padrão. `next.config.ts` passa a usar `experimental.serverActions.bodySizeLimit = "8mb"` e o contrato aceita até 3.000.000 caracteres. NF-e reais de distribuidora ficam bem abaixo disso. Aumentar só com justificativa (memória e risco de abuso).
