@@ -348,6 +348,7 @@ function NewProductFields({
   onPick: () => void;
 }) {
   const set = (patch: Partial<NewProductDraft>) => onChange({ ...draft, ...patch });
+  const manufacturers = useQuery(actionQuery("catalog.listManufacturers"));
   return (
     <div className="space-y-3" data-slot="nfe-new-product">
       <div className="flex items-center gap-2">
@@ -365,6 +366,24 @@ function NewProductFields({
         </Field>
         <Field label="EAN" error={errors["new.ean"]}>
           {(p) => <input {...p} disabled={disabled} inputMode="numeric" value={draft.ean} onChange={(e) => set({ ean: e.target.value })} className={inputClass} />}
+        </Field>
+        <Field label="Princípio ativo (DCB)" error={errors["new.active_ingredient"]} hint="Para achar na busca por princípio ativo">
+          {(p) => <input {...p} disabled={disabled} value={draft.active_ingredient} onChange={(e) => set({ active_ingredient: e.target.value })} className={inputClass} />}
+        </Field>
+        <Field label="Apresentação" error={errors["new.presentation"]}>
+          {(p) => <input {...p} disabled={disabled} placeholder="Ex.: 20 comprimidos" value={draft.presentation} onChange={(e) => set({ presentation: e.target.value })} className={inputClass} />}
+        </Field>
+        <Field label="Laboratório" error={errors["new.manufacturer_id"]}>
+          {(p) => (
+            <select {...p} disabled={disabled} value={draft.manufacturer_id} onChange={(e) => set({ manufacturer_id: e.target.value })} className={inputClass}>
+              <option value="">{manufacturers.isPending ? "Carregando…" : manufacturers.isError ? "Não foi possível carregar" : "Selecione"}</option>
+              {manufacturers.data?.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
         </Field>
         <Field label="NCM" error={errors["new.ncm"]}>
           {(p) => <input {...p} disabled={disabled} inputMode="numeric" value={draft.ncm} onChange={(e) => set({ ncm: e.target.value })} className={inputClass} />}

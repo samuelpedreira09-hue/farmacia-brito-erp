@@ -19,6 +19,9 @@ export type PickedProduct = NonNullable<NfeItemSuggestion["suggested_product"]>;
 export interface NewProductDraft {
   name: string;
   ean: string;
+  active_ingredient: string;
+  presentation: string;
+  manufacturer_id: string;
   classification: ProductClass;
   controlled_list: ControlledList | "";
   sale_price: string;
@@ -57,6 +60,9 @@ export function newProductDraftFrom(s: NfeItemSuggestion): NewProductDraft {
   return {
     name: s.item.description.slice(0, 120),
     ean: s.item.ean ?? "",
+    active_ingredient: "",
+    presentation: "",
+    manufacturer_id: "",
     classification: "free",
     controlled_list: "",
     sale_price: "",
@@ -112,6 +118,9 @@ export function validateItem(state: ItemState): { errors: ItemErrors; payload: C
     const parsed = nfeNewProductSchema.safeParse({
       name: d.name,
       ean: d.ean.trim() || undefined,
+      active_ingredient: d.active_ingredient.trim() || undefined,
+      presentation: d.presentation.trim() || undefined,
+      manufacturer_id: d.manufacturer_id || undefined,
       ncm: d.ncm.trim() || undefined,
       anvisa_registry: d.anvisa_registry.trim() || undefined,
       classification: d.classification,

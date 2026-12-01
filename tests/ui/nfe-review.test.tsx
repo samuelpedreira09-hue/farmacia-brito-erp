@@ -79,6 +79,7 @@ beforeEach(() => {
   callAction.mockReset();
   callAction.mockImplementation(async (name) => {
     if (name === "products.search") return { ok: true, data: [OMEPRAZOL] };
+    if (name === "catalog.listManufacturers") return { ok: true, data: [{ id: "30000000-0000-4000-8000-000000000006", label: "Neo Química" }] };
     if (name === "nfe.confirm") {
       return { ok: true, data: { import: { ...DRAFT.import, status: "confirmed" }, entries: [{ movement: { quantity: 200 } }, { movement: { quantity: 10 } }], created_product_ids: [] } };
     }
@@ -144,6 +145,9 @@ describe("Conferência da NF-e", () => {
     await user.click(within(card2).getByRole("button", { name: "Cadastrar novo" }));
     expect(within(card2).getByLabelText(/^Nome comercial/)).toHaveValue("OMEPRAZOL 20MG CX 28");
     expect(within(card2).getByLabelText("PMC (R$)")).toHaveValue("20,00");
+    await user.type(within(card2).getByLabelText("Princípio ativo (DCB)"), "Omeprazol");
+    await user.type(within(card2).getByLabelText("Apresentação"), "28 cápsulas");
+    await user.selectOptions(await within(card2).findByLabelText("Laboratório"), "30000000-0000-4000-8000-000000000006");
     await user.type(within(card2).getByLabelText("Preço de venda (R$)"), "25,00");
     expect(within(card2).getByText("Preço de venda não pode passar do PMC")).toBeInTheDocument();
     await user.clear(within(card2).getByLabelText("Preço de venda (R$)"));
@@ -162,7 +166,17 @@ describe("Conferência da NF-e", () => {
         { item_id: DRAFT.items[0]!.item.id, product_id: DIPIRONA.id, lot_number: "L1", expires_on: "2027-06-30", manufactured_on: "2026-01-10", units_per_package: 24 },
         {
           item_id: DRAFT.items[1]!.item.id,
-          new_product: { name: "OMEPRAZOL 20MG CX 28", ncm: "30049099", classification: "free", sale_price: 18.9, pmc: 20, min_stock: 0 },
+          new_product: {
+            name: "OMEPRAZOL 20MG CX 28",
+            active_ingredient: "Omeprazol",
+            presentation: "28 cápsulas",
+            manufacturer_id: "30000000-0000-4000-8000-000000000006",
+            ncm: "30049099",
+            classification: "free",
+            sale_price: 18.9,
+            pmc: 20,
+            min_stock: 0,
+          },
           lot_number: "OME-9",
           expires_on: "2027-09-30",
           units_per_package: 1,
