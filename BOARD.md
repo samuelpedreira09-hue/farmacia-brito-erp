@@ -4,7 +4,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 
 ## Estado
 - Fase atual: **F1 (paralelo)**. F0 concluída e no `main`.
-- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3 FRONTEND (Antigravity) em C:\fb-frontend · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
+- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend — substitui o T3 FRONTEND (Antigravity), sem cota até ~08/12/2026 (fica parado no canvas) · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
 - Antes de começar: `git merge main` no seu worktree, depois `pnpm install`.
 - Comandos de verificação (todos devem passar na entrega): `pnpm typecheck` · `pnpm lint` · `pnpm test`.
 - Leitura obrigatória: AGENTS.md, DECISIONS.md (ADR-003 a 007), `/src/lib/contracts/*`, `supabase/migrations/*`.
@@ -15,29 +15,29 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 [F0-03] [T1] [done] Schema + RLS (`supabase/migrations`), contratos (`src/lib/contracts`), tokens (`src/styles/tokens.css`), harness PGlite (`tests/db`)
 
 ## F1 — T2 BACKEND
-[F1-T2-01] [T2] [doing] Serviço de movimentações, saldo e FEFO (review 1: mudanças pedidas — paginação no banco, mensagens do banco)
+[F1-T2-01] [T2] [review] Serviço de movimentações, saldo e FEFO (review 2 aprovado; merge junto com F1-T2-02)
 - contexto: implementar as actions `stock.*` de `src/lib/contracts/api.ts` (registro `ACTIONS`). Separar: (a) domínio puro `src/server/stock/fefo.ts` — `planFefo(lots: {id, lot_number, expires_on, created_at, balance}[], quantity, today): PlanFefoOutput` (ADR-005: ignora vencidos e saldo ≤ 0; ordem expires_on, created_at, lot_number); (b) repositório Supabase `src/server/stock/repository.ts`; (c) actions `src/server/actions/stock.ts` ("use server", validam input com Zod do contrato, retornam `ActionResult`, traduzem SQLSTATE com `PG_ERROR_MAP`, mensagens pt-BR). Gravação sempre via `rpc('register_movements')`. Estorno via `reverses_movement_id`. `writeOffExpired` pula controlados se o usuário não for RT e lista em `skipped_rt_required`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes Vitest unitários do FEFO + integração em PGlite (importe `tests/db/harness.ts`; não altere tests/db) cobrindo: lote vencendo hoje (vendável), lote vencido (ignorado/bloqueado), saldo que ficaria negativo (falha inteira, nada gravado), dois lotes com a mesma validade (desempate determinístico), estorno (saldo volta; estornar estorno falha), venda que consome mais de um lote (movimentos por lote, soma = quantidade), shortfall. typecheck/lint/test verdes.
 - depende de: F0-03
-[F1-T2-02] [T2] [doing] Alertas + busca de produtos
+[F1-T2-02] [T2] [doing] Alertas + busca de produtos (review 1: busca no banco, ADR-011)
 - contexto: `alerts.list` (expired_with_stock, expiry_critical, expiry_warning, below_min, out_of_stock; usa limiares de `settings`; severidade: expired/out_of_stock=high, critical/below_min=medium, warning=low), `products.search` (EAN exato primeiro; depois nome/princípio ativo por prefixo e por contém, case/acento-insensível no TS se preciso), `products.getByEan`. Actions em `src/server/actions/alerts.ts` e `src/server/actions/products.ts`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes de integração em PGlite para cada tipo de alerta e para a ordem da busca; typecheck/lint/test verdes.
 - depende de: F1-T2-01 (pode começar em paralelo)
-[F1-T2-03] [T2] [todo] Review das entregas do T3 (F1-T3-01 e F1-T3-02)
+[F1-T2-03] [T2] [done] Review das entregas do T3 (F1-T3-01 e F1-T3-02) — 5 bloqueantes, 2 não bloqueantes; correção com T3B
 - contexto: revisar tipos, uso dos contratos, chamadas à API (mocks compatíveis com os schemas), tratamento de erro (`ActionResult`), loading, estados vazios. Mandar o review direto ao T3 (`maestri ask "T3 FRONTEND" ...`) com cópia ao Maestro.
 - arquivos permitidos: nenhum (só leitura de C:\fb-frontend)
 - critério de aceite: lista de achados bloqueantes / não bloqueantes enviada.
 - depende de: F1-T3-01/02 em review
 
 ## F1 — T3 FRONTEND
-[F1-T3-01] [T3] [review] Shell do app: sidebar, topbar, Ctrl+K, providers
+[F1-T3-01] [T3B] [doing] Shell do app: sidebar, topbar, Ctrl+K, providers
 - contexto: grupo de rotas `src/app/(app)/` com layout do shell e páginas placeholder para todos os itens do menu (Visão geral `/`, `/estoque/produtos`, `/estoque/lotes`, `/estoque/entradas`, `/estoque/inventario`, `/balcao`, `/controlados`, `/relatorios`, `/configuracoes`). Sidebar recolhível (estado salvo em localStorage, ícones lucide, item ativo com `layoutId`), topbar com busca global, paleta Ctrl+K (busca produto por nome/princípio ativo/EAN usando mock tipado `SearchProductsOutput` em `src/lib/ui/mocks/`; navegação para telas), atalhos F2 (foca busca) e F4 (nova entrada). Providers: TanStack Query, `MotionConfig reducedMotion="user"` + `LazyMotion features={domAnimation}` (use `m.*`, não `motion.*`), tema claro/escuro por classe `.dark` no `<html>` sem dependência nova. Pode refinar `src/styles/tokens.css` sem renomear tokens e mantendo o contraste AA. Mover a home atual (`src/app/page.tsx`) para dentro do grupo.
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/styles/**, src/lib/ui/**, src/hooks/**, components.json; package.json/pnpm-lock.yaml só para `cmdk`/`sonner` (ADR-003)
 - critério de aceite: navegação completa por teclado; prints em 1366x768, 1920x1080 e tablet (claro e escuro) anexados em `docs/screens/F1-T3-01/`; typecheck/lint/test verdes; `pnpm build` ok.
 - depende de: F0-03
-[F1-T3-02] [T3] [review] Componentes base
+[F1-T3-02] [T3B] [doing] Componentes base
 - contexto: em `src/components/`: `DataTable` (TanStack Table v9; recebe `Page<T>` e emite `PageQuery` — paginação/ordenação no servidor; densidade confortável/compacta via `--row-h-*`; colunas configuráveis; filtros salvos em localStorage; exportar CSV (`;` separador, BOM UTF-8 para Excel pt-BR); skeleton; estado vazio com ação; sem animação em linhas), `BadgeValidade` (usa `getExpiryStatus` + `expiryLabel` dos contratos; sempre cor + ícone + texto), `BadgeClasse` (tarja vermelha, controlado com lista, antimicrobiano, GLP-1), `KpiCard` (contador animado via motion value / AnimateNumber; stagger só no 1º carregamento), `Drawer` lateral (AnimatePresence, foco preso, Esc fecha), `ScannerInput` (autofoco, detecta leitor USB: teclas rápidas + Enter; valida EAN com dígito verificador; pulso verde no sucesso, tremida curta no erro; 150–250 ms). Página de vitrine `src/app/(app)/dev/componentes/page.tsx` com todos os estados.
 - arquivos permitidos: os mesmos de F1-T3-01, mais tests/ui/**
 - critério de aceite: testes Vitest (projeto `dom`) de BadgeValidade (4 faixas + "vence hoje"), ScannerInput (leitura válida/ inválida) e DataTable (vazio, skeleton, CSV); prints da vitrine nos 3 tamanhos; typecheck/lint/test verdes.
