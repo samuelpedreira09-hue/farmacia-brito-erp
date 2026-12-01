@@ -97,3 +97,20 @@ describe("dispensação (ADR-019)", () => {
     await expect(asUser(db, rt, () => db.query("select finalize_dispensation($1)", [r.dispensation.id]))).rejects.toThrow(/não está pendente/);
   });
 });
+
+describe("v_dispensation_rows", () => {
+  it("lista com itens agregados, pendente primeiro, busca sem acento e sem CPF", async () => {
+    const rows = await asUser(db, rt, () =>
+      db.query<Record<string, unknown>>("select * from v_dispensation_rows order by pending_first desc, created_at desc"),
+    );
+    expect(rows.rows.length).toBeGreaterThan(0);
+    const cols = Object.keys(rows.rows[0]!);
+    expect(cols).not.toContain("patient_document");
+    expect(rows.rows[0]!.pending_first).toBe(true);
+    const hit = rows.rows.find((r) => String(r.search_text).includes("joao lima"));
+    expect(hit).toBeTruthy();
+    expect(Array.isArray(hit!.items)).toBe(true);
+    const asKeeper = await asUser(db, keeper, () => one<{ n: number }>("select count(*)::int as n from v_dispensation_rows"));
+    expect(asKeeper.n).toBe(0);
+  });
+});

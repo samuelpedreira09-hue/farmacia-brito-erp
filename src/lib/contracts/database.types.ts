@@ -25,6 +25,7 @@ import type {
 } from "./entities";
 import type { DashboardSummary, LotRow, MovementRow } from "./api";
 import type { ProductRow } from "./api-f2";
+import type { DispensationRow } from "./api-f3";
 import type {
   AppRole,
   ControlledList,
@@ -115,6 +116,8 @@ export interface Database {
       v_movement_rows: { Row: Plain<MovementRow> & { search_text: string }; Relationships: [] };
       /** Cadastro paginável: ProductRow + manufacturer_id + search_text (search_normalize). */
       v_product_rows: { Row: Plain<ProductRow> & { manufacturer_id: string | null; search_text: string }; Relationships: [] };
+      /** Fila/histórico de dispensações (sem CPF). */
+      v_dispensation_rows: { Row: Plain<DispensationRow> & { pending_first: boolean; search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
