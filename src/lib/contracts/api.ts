@@ -128,7 +128,14 @@ export interface MovementRow extends StockMovement {
 }
 export type ListMovementsOutput = Page<MovementRow>;
 
-/** alerts.list — validade e estoque mínimo. */
+/**
+ * alerts.list — validade e estoque mínimo (ADR-009).
+ * - out_of_stock: produto ATIVO, min_stock > 0, saldo vendável = 0 (vendável = lotes não vencidos).
+ * - below_min: produto ATIVO, 0 < saldo vendável < min_stock. Exclusivo com out_of_stock (nunca os dois).
+ * - expired_with_stock / expiry_critical / expiry_warning: por LOTE com saldo > 0, de qualquer produto
+ *   (inclusive inativo: o estoque físico existe e precisa de ação).
+ * - Um produto só com lotes vencidos gera out_of_stock (se min_stock > 0) + expired_with_stock por lote.
+ */
 export const alertKindSchema = z.enum(["expired_with_stock", "expiry_critical", "expiry_warning", "below_min", "out_of_stock"]);
 export type AlertKind = z.infer<typeof alertKindSchema>;
 export const listAlertsInput = z.object({ kinds: z.array(alertKindSchema).optional(), limit: z.number().int().max(500).default(100) });

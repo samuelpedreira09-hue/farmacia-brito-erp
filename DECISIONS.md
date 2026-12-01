@@ -48,3 +48,10 @@ Decisão conservadora a confirmar: antimicrobianos seguem a mesma regra de contr
 Pedido do T2: criar/reusar lote e lançar a entrada eram duas chamadas, e uma falha no movimento deixava o lote e a auditoria gravados. Nova RPC `register_entry` (migração 0300, security invoker): faz as duas coisas numa transação e retorna `{lot, movement, lot_created}`.
 Regra: o número do lote é normalizado (trim + maiúsculas). Mesmo produto + lote com validade diferente, ou com fabricação diferente quando informada, é REJEITADO (P0001 → BUSINESS_RULE). Um lote tem uma única validade; divergência indica erro de digitação ou de NF.
 A importação de NF-e (F2) deve usar a mesma RPC, passando `p_nfe_import_id`.
+
+## ADR-009 — Regras de alertas e busca · 2026-12-01 · aceito
+- `out_of_stock`: só produto ativo com `min_stock > 0` e saldo vendável 0 (o mesmo critério de `stockouts` no dashboard). Produto com mínimo 0 não é monitorado para ruptura.
+- `below_min`: só produto ativo com `0 < saldo vendável < min_stock`. É exclusivo com `out_of_stock`: saldo 0 gera apenas ruptura.
+- Os alertas de validade (`expired_with_stock`, `expiry_critical`, `expiry_warning`) são por lote com saldo > 0 e valem para qualquer produto, inclusive inativo, porque o estoque físico precisa ser retirado ou vendido.
+- Saldo vendável não conta lotes vencidos. Um produto que só tem lote vencido gera ruptura (se tiver mínimo) e um `expired_with_stock` por lote.
+- `products.search` e `products.getByEan`: só produtos ativos.
