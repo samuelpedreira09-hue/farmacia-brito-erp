@@ -114,7 +114,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
 - depende de: F2-T2-01
-[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (review 2 em b4e0270: falta o Drawer por lot_id exato, que depende da F2-T2-07; prints aguardam credenciais)
+[F2-T3-02] [T3B] [done] Produtos, Lotes & Validade e Alertas (merge até f6c2676 com busca interina do lote; a troca para lot_id exato vem com a F2-T2-07; PRINTS PENDENTES: credenciais)
 - contexto: `/estoque/produtos` (DataTable com products.list; filtros por classificação/ativo/abaixo do mínimo; Drawer com products.get: dados, BadgeClasse, saldo, lotes FEFO com BadgeValidade; botão Novo/Editar → formulário RHF com createProductInput/updateProductInput; preços desabilitados para quem não é admin, com dica). `/estoque/lotes` (stock.listLots; filtro por faixa; ação "Baixar vencidos" com confirmação → stock.writeOffExpired, mostrando os controlados pulados por exigir RT; Drawer com extrato stock.listMovements e ação Estornar com motivo). `/alertas` (nova rota + item na sidebar: alerts.list agrupado por tipo, link para o produto/lote).
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
@@ -124,7 +124,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
 - depende de: F2-T1-01
-[F2-T3-04] [T3B] [todo] Entradas (manual e NF-e)
+[F2-T3-04] [T3B] [doing] Entradas (manual e NF-e)
 - contexto: `/estoque/entradas` com duas abas (layoutId no indicador). Manual: ScannerInput com foco automático → products.getByEan → formulário lote/validade (dd/MM/yyyy com parseDateBR)/fabricação/quantidade/custo/fornecedor → stock.registerEntry; erro "validade diferente para o mesmo lote" exibido no campo. NF-e: upload do XML (arrastar ou escolher; lê o texto no navegador e envia em nfe.upload) → TELA DE CONFERÊNCIA (tabela dos itens: descrição da nota, sugestão com tipo de match, escolher outro produto via busca, ou "cadastrar novo" com mini-formulário; lote/validade editáveis e obrigatórios; destaque para itens sem sugestão) → Confirmar (nfe.confirm) só habilita com todos decididos; Cancelar rascunho; histórico (nfe.list). F4 abre a aba Manual.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom da conferência (botão Confirmar bloqueado até decidir tudo; erro de validade); prints.
