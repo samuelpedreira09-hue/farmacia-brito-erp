@@ -6,7 +6,7 @@ import {
 } from "@/lib/contracts";
 import { planFefo as planAllocations } from "../stock/fefo";
 import { listLotRows, listMovementRows } from "../stock/lists";
-import { balances, databaseToday, fefoLots, findLot, findMovement, productRows, registerEntryMovement, registerMovements } from "../stock/repository";
+import { balances, databaseToday, fefoLots, findLot, findMovement, findReversal, registerEntryMovement, registerMovements, restrictedProductIds } from "../stock/repository";
 import { ActionError, required, runAction, type DbClient } from "./run-action";
 
 export async function registerEntry(input: unknown) {
@@ -49,13 +49,18 @@ export async function reverseMovement(input: unknown) {
     if (original.reverses_movement_id !== null) {
       throw new ActionError("BUSINESS_RULE", "Não é permitido estornar um estorno.");
     }
+    const alreadyReversed = () => new ActionError("BUSINESS_RULE", "Este movimento já foi estornado.");
+    if (await findReversal(db, original.id)) throw alreadyReversed();
     const [movement] = await registerMovements(db, [{
       lot_id: original.lot_id, product_id: original.product_id, type: original.type,
       quantity: -original.quantity, reason: data.reason, reverses_movement_id: original.id,
       sale_id: original.sale_id, dispensation_id: original.dispensation_id,
       nfe_import_id: original.nfe_import_id, inventory_count_id: original.inventory_count_id,
       transfer_group: original.transfer_group,
-    }]);
+    }]).catch((error: unknown) => {
+      if (error instanceof ActionError && error.code === "CONFLICT") throw alreadyReversed();
+      throw error;
+    });
     if (!movement) throw new ActionError("INTERNAL");
     return movement;
   });
@@ -64,13 +69,10 @@ export async function reverseMovement(input: unknown) {
 export async function writeOffExpired(input: unknown) {
   return runAction(writeOffExpiredInput, input, async (db, data, role): Promise<WriteOffExpiredOutput> => {
     if (data.lot_id) required(await findLot(db, data.lot_id));
-    const [lots, products] = await Promise.all([
-      balances(db, { lotId: data.lot_id, expiryStatuses: ["expired"], positive: true }), productRows(db),
-    ]);
-    const restricted = new Set(products.filter((product) =>
-      product.classification === "controlled" || product.classification === "antimicrobial",
-    ).map((product) => product.id));
-    const skipped = lots.filter((lot) => role !== "pharmacist" && restricted.has(lot.product_id));
+    const lots = await balances(db, { lotId: data.lot_id, expiryStatuses: ["expired"], positive: true });
+    const productIds = [...new Set(lots.map((lot) => lot.product_id))];
+    const restricted = role === "pharmacist" ? new Set<string>() : await restrictedProductIds(db, productIds);
+    const skipped = lots.filter((lot) => restricted.has(lot.product_id));
     const skippedIds = new Set(skipped.map((lot) => lot.lot_id));
     const batch = lots.filter((lot) => !skippedIds.has(lot.lot_id)).map((lot) => ({
       lot_id: lot.lot_id, product_id: lot.product_id, type: "expiry" as const,

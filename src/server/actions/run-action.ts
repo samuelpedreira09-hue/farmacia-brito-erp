@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { fail, ok, PG_ERROR_MAP, type ActionResult, type ErrorCode } from "@/lib/contracts";
+import { fail, ok, PG_ERROR_MAP, type ActionResult, type AppRole, type ErrorCode } from "@/lib/contracts";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+z.config(z.locales.pt());
+
 export type DbClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+export type DatabaseResponse<T> = { data: T; error: { code: string; message: string } | null };
 
 const messages: Record<ErrorCode, string> = {
   VALIDATION: "Confira os dados informados.",
@@ -24,9 +27,13 @@ export class ActionError extends Error {
   }
 }
 
-export async function unwrap<T>(request: PromiseLike<{ data: T; error: { code: string } | null }>): Promise<T> {
+export async function unwrap<T>(request: DatabaseResponse<T> | PromiseLike<DatabaseResponse<T>>): Promise<T> {
   const { data, error } = await request;
-  if (error) throw new ActionError(PG_ERROR_MAP[error.code] ?? "INTERNAL");
+  if (error) {
+    const code = Object.hasOwn(PG_ERROR_MAP, error.code) ? PG_ERROR_MAP[error.code] : "INTERNAL";
+    const message = /^P000[1-5]$/.test(error.code) ? error.message : undefined;
+    throw new ActionError(code, message);
+  }
   return data;
 }
 
@@ -38,13 +45,14 @@ export function required<T>(value: T): NonNullable<T> {
 export async function runAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
-  operation: (db: DbClient, data: z.output<S>, role: NonNullable<Awaited<ReturnType<typeof currentRole>>>) => Promise<T>,
+  operation: (db: DbClient, data: z.output<S>, role: AppRole) => Promise<T>,
 ): Promise<ActionResult<T>> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
-    const fields = Object.fromEntries(parsed.error.issues.filter((issue) => issue.path.length).map((issue) => [
-      issue.path.join("."), [issue.code === "custom" ? issue.message : "Valor inválido."],
-    ]));
+    const fields: Record<string, string[]> = {};
+    for (const issue of parsed.error.issues) {
+      if (issue.path.length) (fields[issue.path.join(".")] ??= []).push(issue.message);
+    }
     return fail("VALIDATION", messages.VALIDATION, fields);
   }
 
@@ -52,15 +60,12 @@ export async function runAction<S extends z.ZodType, T>(
     const db = await createSupabaseServerClient();
     const { data, error } = await db.auth.getUser();
     if (error || !data.user) throw new ActionError("UNAUTHENTICATED");
-    const role = await currentRole(db);
+    const role = await unwrap(db.rpc("current_app_role"));
     if (!role) throw new ActionError("FORBIDDEN");
     return ok(await operation(db, parsed.data, role));
   } catch (error) {
-    if (error instanceof ActionError) return fail(error.code, error.message);
+    if (error instanceof ActionError && error.code !== "INTERNAL") return fail(error.code, error.message);
+    console.error(error);
     return fail("INTERNAL", messages.INTERNAL);
   }
-}
-
-function currentRole(db: DbClient) {
-  return unwrap(db.rpc("current_app_role"));
 }

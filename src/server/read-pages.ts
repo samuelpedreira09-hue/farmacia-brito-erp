@@ -1,9 +1,9 @@
-import { unwrap } from "./actions/run-action";
+import { unwrap, type DatabaseResponse } from "./actions/run-action";
 
 const batchSize = 500;
 
 export async function readPages<T>(
-  read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { code: string } | null }>,
+  read: (from: number, to: number) => PromiseLike<DatabaseResponse<T[] | null>>,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (let offset = 0; ; offset += batchSize) {

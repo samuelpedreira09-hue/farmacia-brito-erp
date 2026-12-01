@@ -42,10 +42,6 @@ export function databaseToday(db: DbClient) {
   return unwrap(db.rpc("app_today")).then(required);
 }
 
-export function productRows(db: DbClient) {
-  return readPages((from, to) => db.from("products").select("*").order("id").range(from, to));
-}
-
 export function registerEntryMovement(db: DbClient, input: RegisterEntryInput) {
   return unwrap(db.rpc("register_entry", {
     p_product_id: input.product_id,
@@ -58,4 +54,20 @@ export function registerEntryMovement(db: DbClient, input: RegisterEntryInput) {
     p_supplier_id: input.supplier_id,
     p_invoice_number: input.invoice_number,
   })).then(required);
+}
+
+export function findReversal(db: DbClient, movementId: number) {
+  return unwrap(db.from("stock_movements").select("id").eq("reverses_movement_id", movementId).maybeSingle());
+}
+
+export async function restrictedProductIds(db: DbClient, productIds: readonly string[]) {
+  const restricted = new Set<string>();
+  const batchSize = 100;
+  for (let start = 0; start < productIds.length; start += batchSize) {
+    const batch = productIds.slice(start, start + batchSize);
+    const rows = required(await unwrap(db.from("products").select("id").in("id", batch)
+      .in("classification", ["controlled", "antimicrobial"])));
+    for (const row of rows) restricted.add(row.id);
+  }
+  return restricted;
 }

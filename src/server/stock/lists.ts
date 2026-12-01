@@ -1,75 +1,93 @@
-import { daysUntil, type ListLotsInput, type ListMovementsInput, type LotRow, type MovementRow, type Page, type PageQuery } from "@/lib/contracts";
-import { type DbClient } from "../actions/run-action";
-import { normalizeSearch } from "../normalize-search";
-import { readPages } from "../read-pages";
-import { balances, databaseToday, productRows } from "./repository";
+import type { ListLotsInput, ListMovementsInput, LotRow, MovementRow, Page, PageQuery } from "@/lib/contracts";
+import { ActionError, unwrap, type DbClient } from "../actions/run-action";
 
-function pageRows<T extends object>(rows: T[], input: PageQuery): Page<T> {
-  rows.sort((a, b) => {
-    for (const { id, desc } of input.sort) {
-      if (!Object.hasOwn(a, id) || !Object.hasOwn(b, id)) continue;
-      const left = a[id as keyof T];
-      const right = b[id as keyof T];
-      const order = typeof left === "number" && typeof right === "number"
-        ? left - right
-        : String(left ?? "").localeCompare(String(right ?? ""), "pt-BR");
-      if (order) return desc ? -order : order;
-    }
-    return 0;
+const lotColumns = "lot_id,product_id,lot_number,expires_on,balance,expiry_status,product_name,product_ean,classification,days_to_expiry,location";
+const movementColumns = "id,lot_id,product_id,type,quantity,reason,user_id,occurred_at,sale_id,dispensation_id,nfe_import_id,inventory_count_id,transfer_group,reverses_movement_id,lot_number,product_name,user_name";
+const lotSortKeys = new Set(lotColumns.split(","));
+const movementSortKeys = new Set(movementColumns.split(","));
+
+function stableSort(input: PageQuery, allowed: Set<string>, defaults: PageQuery["sort"], tie: PageQuery["sort"][number]) {
+  const used = new Set<string>();
+  const sort = input.sort.filter(({ id }) => {
+    if (!allowed.has(id) || used.has(id)) return false;
+    used.add(id);
+    return true;
   });
-  const start = (input.page - 1) * input.pageSize;
-  return { rows: rows.slice(start, start + input.pageSize), total: rows.length, page: input.page, pageSize: input.pageSize };
+  if (sort.length === 0) sort.push(...defaults);
+  if (!used.has(tie.id)) sort.push(tie);
+  return sort;
 }
 
-export async function listLotRows(db: DbClient, input: ListLotsInput) {
-  const [lots, products, today] = await Promise.all([
-    balances(db, { productId: input.product_id, positive: input.only_with_balance }),
-    productRows(db),
-    databaseToday(db),
-  ]);
-  const byId = new Map(products.map((product) => [product.id, product]));
-  const q = normalizeSearch(input.q ?? "");
-  const rows: LotRow[] = [];
-  for (const lot of lots) {
-    if (input.expiry_status?.length && !input.expiry_status.includes(lot.expiry_status)) continue;
-    const product = byId.get(lot.product_id);
-    if (!product || ![lot.lot_number, product.name, product.ean ?? ""].some((value) => normalizeSearch(value).includes(q))) continue;
-    rows.push({
-      ...lot, product_name: product.name, product_ean: product.ean, classification: product.classification,
-      days_to_expiry: daysUntil(lot.expires_on, today),
-      location: [product.location_aisle, product.location_shelf].filter(Boolean).join(" / ") || null,
-    });
+function likePattern(value: string) {
+  return "%" + value.replace(/[\\%_]/g, "\\$&") + "%";
+}
+
+function regexPattern(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+interface PageResponse<T> {
+  data: T[] | null;
+  count: number | null;
+  error: { code: string; message: string } | null;
+}
+
+async function readPage<T>(input: PageQuery, request: (from: number, to: number) => PromiseLike<PageResponse<T>>): Promise<Page<T>> {
+  const { page, pageSize } = input;
+  const offset = (page - 1) * pageSize;
+  const result = await request(offset, offset + pageSize - 1);
+  if (result.error?.code === "PGRST103" && offset > 0) {
+    const first = await request(0, 0);
+    await unwrap(first);
+    if (first.count === null) throw new ActionError("INTERNAL");
+    return { rows: [], total: first.count, page, pageSize };
   }
-  return pageRows(rows, input);
+  const rows = await unwrap(result);
+  if (rows === null || result.count === null) throw new ActionError("INTERNAL");
+  return { rows, total: result.count, page, pageSize };
 }
 
-export async function listMovementRows(db: DbClient, input: ListMovementsInput) {
-  const [movements, products, lots, users] = await Promise.all([
-    readPages((from, to) => {
-      let query = db.from("stock_movements").select("*");
-      if (input.product_id) query = query.eq("product_id", input.product_id);
-      if (input.lot_id) query = query.eq("lot_id", input.lot_id);
-      if (input.types?.length) query = query.in("type", input.types);
-      if (input.from) query = query.gte("occurred_at", `${input.from}T00:00:00-03:00`);
-      if (input.to) {
-        const next = new Date(`${input.to}T00:00:00Z`);
-        next.setUTCDate(next.getUTCDate() + 1);
-        query = query.lt("occurred_at", `${next.toISOString().slice(0, 10)}T00:00:00-03:00`);
-      }
-      return query.order("occurred_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
-    }),
-    productRows(db),
-    balances(db),
-    readPages((from, to) => db.from("profiles").select("id,full_name").order("id").range(from, to)),
-  ]);
-  const productNames = new Map(products.map((row) => [row.id, row.name]));
-  const lotNumbers = new Map(lots.map((row) => [row.lot_id, row.lot_number]));
-  const userNames = new Map(users.map((row) => [row.id, row.full_name]));
-  const q = normalizeSearch(input.q ?? "");
-  const rows: MovementRow[] = movements.map((row) => ({
-    ...row, product_name: productNames.get(row.product_id) ?? "",
-    lot_number: lotNumbers.get(row.lot_id) ?? "", user_name: userNames.get(row.user_id) ?? "",
-  })).filter((row) => [row.product_name, row.lot_number, row.user_name, row.reason]
-    .some((value) => normalizeSearch(value).includes(q)));
-  return pageRows(rows, input);
+function omitViewColumns<T extends { search_text?: string; product_active?: boolean }>(row: T) {
+  const output = { ...row };
+  delete output.search_text;
+  delete output.product_active;
+  return output;
+}
+
+export async function listLotRows(db: DbClient, input: ListLotsInput): Promise<Page<LotRow>> {
+  const query = db.from("v_lot_rows").select("*", { count: "exact" });
+  if (input.product_id) query.eq("product_id", input.product_id);
+  if (input.only_with_balance) query.gt("balance", 0);
+  if (input.expiry_status?.length) query.in("expiry_status", input.expiry_status);
+  if (input.q) {
+    if (input.q.includes("*")) query.regexMatch("search_text", regexPattern(input.q));
+    else query.ilike("search_text", likePattern(input.q.toLowerCase()));
+  }
+
+  const sort = stableSort(input, lotSortKeys, [{ id: "expires_on", desc: false }], { id: "lot_id", desc: false });
+  for (const { id, desc } of sort) query.order(id, { ascending: !desc });
+  const page = await readPage(input, (from, to) => query.range(from, to));
+  return { ...page, rows: page.rows.map(omitViewColumns) };
+}
+
+export async function listMovementRows(db: DbClient, input: ListMovementsInput): Promise<Page<MovementRow>> {
+  const query = db.from("v_movement_rows").select("*", { count: "exact" });
+  if (input.product_id) query.eq("product_id", input.product_id);
+  if (input.lot_id) query.eq("lot_id", input.lot_id);
+  if (input.types?.length) query.in("type", input.types);
+  if (input.from) query.gte("occurred_at", `${input.from}T00:00:00-03:00`);
+  if (input.to) {
+    const next = new Date(`${input.to}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    query.lt("occurred_at", `${next.toISOString().slice(0, 10)}T00:00:00-03:00`);
+  }
+  if (input.q) {
+    if (input.q.includes("*")) query.regexMatch("search_text", regexPattern(input.q));
+    else query.ilike("search_text", likePattern(input.q.toLowerCase()));
+  }
+
+  const sort = stableSort(input, movementSortKeys, [{ id: "occurred_at", desc: true }], { id: "id", desc: true });
+  for (const { id, desc } of sort) query.order(id, { ascending: !desc });
+  const page = await readPage(input, (from, to) => query.range(from, to));
+  return { ...page, rows: page.rows.map(omitViewColumns) };
 }
