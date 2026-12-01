@@ -27,7 +27,7 @@ beforeAll(async () => {
   productId = (
     await db.query<{ id: string }>("insert into products (name) values ('Amoxicilina 500mg') returning id")
   ).rows[0]!.id;
-}, 60_000);
+});
 
 describe("register_entry", () => {
   it("cria lote novo e lança entrada", async () => {

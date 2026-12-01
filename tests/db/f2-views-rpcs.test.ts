@@ -22,7 +22,7 @@ beforeAll(async () => {
     )
   ).id;
   await asUser(db, keeper, () => db.query("select register_entry($1, 'L1', app_today() + 100, 3, 'NF')", [product]));
-}, 60_000);
+});
 
 describe("v_product_rows", () => {
   it("traz estoque, fabricante, below_min e search_text sem acento", async () => {

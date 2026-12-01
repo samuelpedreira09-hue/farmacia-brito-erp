@@ -14,7 +14,7 @@ beforeAll(async () => {
   await asUser(db, keeper, () =>
     db.query("select register_entry($1, 'l1', app_today() + 10, 5, 'NF 1')", [p.rows[0]!.id]),
   );
-}, 60_000);
+});
 
 describe("views de leitura", () => {
   it("v_lot_rows traz produto, dias para vencer e localização", async () => {

@@ -6,7 +6,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDb();
-}, 60_000);
+});
 
 const priv = async (role: string, table: string, p: string) =>
   (await db.query<{ ok: boolean }>("select has_table_privilege($1, $2, $3) as ok", [role, table, p])).rows[0]!.ok;

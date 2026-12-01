@@ -44,7 +44,7 @@ beforeAll(async () => {
        values ('7890000000017', 'Clonazepam 2mg', 'controlled', 'B1', 20) returning id`,
     )
   ).rows[0]!.id;
-}, 60_000);
+});
 
 describe("schema: saldo por movimentações", () => {
   it("saldo = soma das movimentações", async () => {
