@@ -131,6 +131,82 @@ describe("ProductForm — regras do contrato", () => {
   });
 });
 
+describe("ProductForm — números em pt-BR (criação e edição)", () => {
+  async function createWith(fields: Record<string, string>) {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: unknown, active: boolean) => Promise<void>>(async () => {});
+    renderForm(<ProductForm mode="create" role="admin" onSubmit={onSubmit} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Nome comercial/), "Dipirona 500mg");
+    for (const [label, value] of Object.entries(fields)) {
+      const input = screen.getByLabelText(label);
+      await user.clear(input);
+      await user.type(input, value);
+    }
+    await user.click(screen.getByRole("button", { name: "Cadastrar produto" }));
+    return { user, onSubmit };
+  }
+
+  it.each([
+    ["12,50", 12.5],
+    ["12.50", 12.5],
+    ["1.234,56", 1234.56],
+  ])("criação: preço %s grava %d", async (typed, expected) => {
+    const { onSubmit } = await createWith({ Custo: typed, PMC: "2.000,00" });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ cost_price: expected, pmc: 2000 });
+  });
+
+  it("criação: preço ambíguo e mínimo 1.5 são recusados em pt-BR", async () => {
+    const { onSubmit } = await createWith({ "Preço de venda": "1,234.56", "Estoque mínimo": "1.5" });
+    expect(await screen.findByText("Valor inválido. Use 12,50 ou 1.234,56")).toBeInTheDocument();
+    expect(screen.getByText("Informe um número inteiro (ex.: 10 ou 1.500)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Estoque mínimo")).toHaveAttribute("aria-invalid", "true");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("criação: mínimo 1,5 também é recusado; 1.500 vira 1500", async () => {
+    const { user, onSubmit } = await createWith({ "Estoque mínimo": "1,5" });
+    expect(await screen.findByText("Informe um número inteiro (ex.: 10 ou 1.500)")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Estoque mínimo"));
+    await user.type(screen.getByLabelText("Estoque mínimo"), "1.500");
+    await user.click(screen.getByRole("button", { name: "Cadastrar produto" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ min_stock: 1500 });
+  });
+
+  it.each([
+    ["12.50", 12.5],
+    ["12,50", 12.5],
+    ["1.234,56", 1234.56],
+  ])("edição (admin): preço %s grava %d e o campo vem com vírgula", async (typed, expected) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: unknown, active: boolean) => Promise<void>>(async () => {});
+    renderForm(<ProductForm mode="edit" product={{ ...RIVOTRIL, pmc: 2000 }} role="admin" onSubmit={onSubmit} onCancel={vi.fn()} />);
+    const sale = screen.getByLabelText("Preço de venda");
+    expect(sale).toHaveValue("32,90");
+    await user.clear(sale);
+    await user.type(sale, typed);
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const values = onSubmit.mock.calls[0]?.[0] as { sale_price: number };
+    expect(values.sale_price).toBe(expected);
+    expect(buildUpdatePatch({ ...RIVOTRIL, pmc: 2000 }, values as never, true, true)).toEqual({ id: RIVOTRIL.id, sale_price: expected });
+  });
+
+  it("edição: mínimo 1.5 é recusado e não envia", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: unknown, active: boolean) => Promise<void>>(async () => {});
+    renderForm(<ProductForm mode="edit" product={RIVOTRIL} role="pharmacist" onSubmit={onSubmit} onCancel={vi.fn()} />);
+    const min = screen.getByLabelText("Estoque mínimo");
+    expect(min).toHaveValue("5");
+    await user.clear(min);
+    await user.type(min, "1.5");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByText("Informe um número inteiro (ex.: 10 ou 1.500)")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
 describe("buildUpdatePatch (PATCH de products.update)", () => {
   const base = {
     ...RIVOTRIL,

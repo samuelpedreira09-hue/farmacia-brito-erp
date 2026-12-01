@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { useForm, useWatch, type FieldPath } from "react-hook-form";
+import { useForm, useWatch, type FieldPath, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Loader2, Lock } from "lucide-react";
@@ -17,11 +17,40 @@ import {
 } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { ActionError, GENERIC_ERROR_MESSAGE } from "@/lib/ui/action-error";
+import { formatMoneyInput, parseIntegerBR, parseMoneyBR } from "@/lib/ui/parse-number";
 import { actionQuery } from "@/lib/ui/queries";
 import { cn } from "@/lib/utils";
 
-export type ProductFormInput = z.input<typeof createProductInput>;
+type NumericField = "cost_price" | "sale_price" | "pmc" | "min_stock";
+/** Estado do formulário: campos numéricos ficam como texto digitado (pt-BR) e são convertidos no resolver. */
+export type ProductFormInput = Omit<z.input<typeof createProductInput>, NumericField> & {
+  cost_price?: string;
+  sale_price?: string;
+  pmc?: string;
+  min_stock?: string;
+};
 export type ProductFormValues = z.output<typeof createProductInput>;
+
+const MONEY_FIELDS = ["cost_price", "sale_price", "pmc"] as const;
+
+/** Converte os textos numéricos (BRL e inteiro) e depois valida com o schema do contrato. */
+const contractResolver = zodResolver(createProductInput) as unknown as Resolver<Record<string, unknown>, unknown, ProductFormValues>;
+export const productFormResolver: Resolver<ProductFormInput, unknown, ProductFormValues> = async (values, context, options) => {
+  const converted: Record<string, unknown> = { ...values };
+  const formatErrors: Record<string, { type: string; message: string }> = {};
+  for (const field of MONEY_FIELDS) {
+    const parsed = parseMoneyBR(values[field]);
+    if (parsed.ok) converted[field] = parsed.value;
+    else formatErrors[field] = { type: "format", message: parsed.message };
+  }
+  const minStock = parseIntegerBR(values.min_stock);
+  if (minStock.ok) converted.min_stock = minStock.value;
+  else formatErrors.min_stock = { type: "format", message: minStock.message };
+
+  const result = await contractResolver(converted, context, options as never);
+  if (Object.keys(formatErrors).length === 0) return result;
+  return { values: {}, errors: { ...result.errors, ...formatErrors } } as Awaited<ReturnType<Resolver<ProductFormInput, unknown, ProductFormValues>>>;
+};
 
 const PRICE_FIELDS = ["cost_price", "sale_price", "pmc"] as const;
 const EDITABLE_FIELDS = [
@@ -47,7 +76,8 @@ export function canEditPrices(role: AppRole | undefined, mode: "create" | "edit"
   return mode === "create" || role === "admin";
 }
 
-export function productToFormValues(p: Product): ProductFormInput {
+/** Valores do cadastro no formato de saída (números), para comparar no PATCH. */
+function productToValues(p: Product): Partial<ProductFormValues> {
   const opt = <T,>(v: T | null) => (v === null ? undefined : v);
   return {
     ean: opt(p.ean),
@@ -68,6 +98,17 @@ export function productToFormValues(p: Product): ProductFormInput {
   };
 }
 
+export function productToFormValues(p: Product): ProductFormInput {
+  const v = productToValues(p);
+  return {
+    ...v,
+    cost_price: formatMoneyInput(p.cost_price),
+    sale_price: formatMoneyInput(p.sale_price),
+    pmc: formatMoneyInput(p.pmc),
+    min_stock: String(p.min_stock),
+  } as ProductFormInput;
+}
+
 /**
  * PATCH de products.update: só campos alterados. Sem permissão de preço, preços nunca vão no patch.
  * Saiu de "controlado" → controlled_list: null (limpa a lista); classification vai junto da lista.
@@ -78,7 +119,7 @@ export function buildUpdatePatch(
   active: boolean,
   allowPrices: boolean,
 ): UpdateProductInput {
-  const before = productToFormValues(original);
+  const before = productToValues(original);
   const patch: Record<string, unknown> = { id: original.id };
   for (const field of EDITABLE_FIELDS) {
     if (!allowPrices && (PRICE_FIELDS as readonly string[]).includes(field)) continue;
@@ -98,12 +139,6 @@ const inputClass =
   "block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
-const toNumber = (v: unknown) => {
-  if (typeof v === "number") return Number.isNaN(v) ? undefined : v;
-  if (typeof v !== "string" || v.trim() === "") return undefined;
-  const n = Number(v.replace(/\./g, "").replace(",", "."));
-  return Number.isNaN(n) ? v : n;
-};
 
 export interface ProductFormProps {
   mode: "create" | "edit";
@@ -129,8 +164,8 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
-    resolver: zodResolver(createProductInput),
-    defaultValues: product ? productToFormValues(product) : { classification: "free", min_stock: 0 },
+    resolver: productFormResolver,
+    defaultValues: product ? productToFormValues(product) : { classification: "free", min_stock: "0" },
     mode: "onBlur",
     reValidateMode: "onChange",
   });
@@ -247,20 +282,20 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
           </p>
         )}
         <Field label="Custo" error={err("cost_price")}>
-          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("cost_price", { setValueAs: toNumber })} />}
+          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("cost_price")} />}
         </Field>
         <Field label="Preço de venda" error={err("sale_price")}>
-          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("sale_price", { setValueAs: toNumber, deps: ["pmc"] })} />}
+          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("sale_price", { deps: ["pmc"] })} />}
         </Field>
         <Field label="PMC" error={err("pmc")} hint="Preço máximo ao consumidor">
-          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("pmc", { setValueAs: toNumber, deps: ["sale_price"] })} />}
+          {(p) => <input {...p} inputMode="decimal" disabled={!allowPrices || isSubmitting} className={inputClass} {...register("pmc", { deps: ["sale_price"] })} />}
         </Field>
       </fieldset>
 
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-3" disabled={isSubmitting}>
         <legend className="mb-2 text-sm font-semibold text-foreground">Estoque e localização</legend>
         <Field label="Estoque mínimo" error={err("min_stock")}>
-          {(p) => <input {...p} inputMode="numeric" className={inputClass} {...register("min_stock", { setValueAs: toNumber })} />}
+          {(p) => <input {...p} inputMode="numeric" className={inputClass} {...register("min_stock")} />}
         </Field>
         <Field label="Gôndola" error={err("location_aisle")}>
           {(p) => <input {...p} className={inputClass} {...register("location_aisle", { setValueAs: emptyToUndefined })} />}
