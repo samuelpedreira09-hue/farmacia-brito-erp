@@ -161,3 +161,72 @@ describe("Baixar vencidos — confirmação e resultado", () => {
     expect(within(dialog).getByRole("button", { name: "Baixar vencidos" })).toBeDisabled();
   });
 });
+
+describe("Baixar vencidos — prévia do escopo completo", () => {
+  const many = (n: number, offset = 0): LotRow[] =>
+    Array.from({ length: n }, (_, i) => ({ ...DIPIRONA, lot_id: `20000000-0000-4000-8000-${String(offset + i + 100).padStart(12, "0")}`, lot_number: `L${offset + i}`, balance: 2 }));
+
+  it("pagina até o fim: 250 lotes em 2 páginas, unidades somadas de todos", async () => {
+    const user = userEvent.setup();
+    callAction.mockImplementation(async (name, input) => {
+      const page = (input as { page: number }).page;
+      if (name === "stock.listLots") {
+        return { ok: true, data: { rows: page === 1 ? many(200) : many(50, 200), total: 250, page, pageSize: 200 } };
+      }
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    renderHarness();
+    await user.click(screen.getByRole("button", { name: "Baixar vencidos" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("250 lotes vencidos · 500 un."));
+    const pages = callAction.mock.calls.filter(([n]) => n === "stock.listLots").map(([, i]) => (i as { page: number }).page);
+    expect(pages).toEqual([1, 2]);
+    expect(within(dialog).getByRole("button", { name: "Baixar vencidos" })).toBeEnabled();
+    expect(within(dialog).queryByText(/Prévia dos primeiros/)).not.toBeInTheDocument();
+  });
+
+  it("acima do teto avisa que a prévia é parcial", async () => {
+    const user = userEvent.setup();
+    callAction.mockImplementation(async (name, input) => {
+      const page = (input as { page: number }).page;
+      return { ok: true, data: { rows: many(200, (page - 1) * 200), total: 9000, page, pageSize: 200 } };
+    });
+    renderHarness();
+    await user.click(screen.getByRole("button", { name: "Baixar vencidos" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("Prévia dos primeiros 5.000 de 9.000 lotes"));
+    expect(dialog).toHaveTextContent("A baixa inclui todos os 9.000.");
+  });
+
+  it("falha na prévia bloqueia Confirmar (mesmo com cache) e oferece Tentar novamente", async () => {
+    const user = userEvent.setup();
+    let fail = false;
+    callAction.mockImplementation(async (name) => {
+      if (name === "stock.listLots") {
+        return fail
+          ? { ok: false, error: { code: "INTERNAL", message: "Falha ao consultar lotes." } }
+          : { ok: true, data: { rows: [DIPIRONA], total: 1, page: 1, pageSize: 200 } };
+      }
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    renderHarness();
+    // 1ª abertura carrega e popula o cache.
+    await user.click(screen.getByRole("button", { name: "Baixar vencidos" }));
+    let dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("1 lote vencido"));
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+
+    // 2ª abertura: refetch falha → Confirmar desabilitado apesar do cache.
+    fail = true;
+    await user.click(screen.getByRole("button", { name: "Baixar vencidos" }));
+    dialog = await screen.findByRole("alertdialog");
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Falha ao consultar lotes. Sem a prévia não é possível confirmar.");
+    expect(within(dialog).getByRole("button", { name: "Baixar vencidos" })).toBeDisabled();
+
+    fail = false;
+    await user.click(within(alert).getByRole("button", { name: "Tentar novamente" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Baixar vencidos" })).toBeEnabled());
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
