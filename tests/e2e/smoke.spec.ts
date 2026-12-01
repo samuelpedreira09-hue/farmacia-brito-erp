@@ -10,9 +10,13 @@ const password = process.env.E2E_PASSWORD;
 
 async function login(page: Page, next = "/") {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel(/e-mail/i).fill(email!);
-  await page.getByLabel(/senha/i).first().fill(password!);
-  await page.getByRole("button", { name: /entrar/i }).click();
+  // o formulário só funciona após a hidratação; repete até sair da tela de login
+  await expect(async () => {
+    await page.getByLabel(/e-mail/i).fill(email!);
+    await page.getByLabel(/senha/i).first().fill(password!);
+    await page.getByRole("button", { name: /entrar/i }).click();
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 test.describe("público", () => {
@@ -52,7 +56,7 @@ test.describe("autenticado", () => {
 
   test("sair volta para /login", async ({ page }) => {
     await login(page, "/");
-    await page.getByRole("button", { name: /menu do usuário|conta|perfil/i }).first().click();
+    await page.getByRole("button", { name: /^Menu do usuário/ }).click();
     await page.getByRole("menuitem", { name: /sair/i }).click();
     await expect(page).toHaveURL(/\/login/);
   });
