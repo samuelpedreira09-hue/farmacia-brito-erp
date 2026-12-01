@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fixture de teste: XML bem-formado, porem SEM o bloco infNFe. Deve falhar no parser como NF-e invalida. -->
+<nfeProc versao="4.00">
+  <NFe>
+    <resumo>XML de teste sem o bloco infNFe</resumo>
+  </NFe>
+</nfeProc>
