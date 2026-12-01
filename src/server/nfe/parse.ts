@@ -6,6 +6,7 @@ const invalid = "Arquivo não é uma NF-e válida";
 const text = z.string().trim().min(1);
 const date = z.iso.date();
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/).transform(Number).pipe(z.number().nonnegative());
+const taxableUnits = new Set(["UN", "UND", "UNID", "UNIDADE", "FR", "AMP", "CP", "COMP"]);
 const wholeQuantity = /^\d+(?:\.0+)?$/;
 const quantity = z.string().regex(wholeQuantity).transform(Number).pipe(z.number().int().positive().max(2_147_483_647));
 type ParsedItem = Omit<NfeImportItem, "id" | "nfe_import_id" | "item_number" | "matched_product_id"> & {
@@ -123,7 +124,16 @@ export function parseNfe(xml: string) {
         throw new NfeParseError(`Item ${original_item_number}: a soma dos lotes (${total}) difere da quantidade da nota (${prod.qCom})`);
       }
     }
+    const taxableQuantity = prod.qTrib && wholeQuantity.test(prod.qTrib) ? Number(prod.qTrib) : 0;
+    const factor = taxableQuantity / prod.qCom;
+    const useTaxableQuantity = taxableUnits.has(prod.uTrib?.toUpperCase() ?? "") &&
+      Number.isInteger(factor) && factor >= 1;
+    if (useTaxableQuantity && factor > 10_000) {
+      throw new NfeParseError(`Item ${original_item_number}: o fator de embalagem (${factor}) supera o limite de 10.000`);
+    }
+    const units_per_package = useTaxableQuantity ? factor : 1;
     const common = {
+      units_per_package,
       original_item_number,
       supplier_code: prod.cProd,
       description: prod.xProd,

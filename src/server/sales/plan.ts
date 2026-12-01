@@ -27,7 +27,7 @@ export function planSaleLines(
   return [...demand].sort(([a], [b]) => a.localeCompare(b)).map(([product_id, quantity]) => {
     const product = catalog.get(product_id);
     if (!product?.active) throw new ActionError("NOT_FOUND", "Produto da venda não encontrado ou inativo.");
-    if (product.classification === "controlled" || product.classification === "antimicrobial") {
+    if (product.classification === "controlled" || product.classification === "antimicrobial" || product.classification === "glp1") {
       throw new ActionError("RT_REQUIRED", `${product.name} exige receita e dispensação pelo farmacêutico RT.`);
     }
     const plan = planFefo(byProduct.get(product_id) ?? [], quantity, today);

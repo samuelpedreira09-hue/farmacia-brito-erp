@@ -31,7 +31,7 @@ describe("Vendas e inventário da F2 em PGlite", () => {
       firstLot = rows[0].entry.lot.id;
       await db.query("select public.register_entry($1,'B',public.app_today()+1,5,'Entrada teste')", [product]);
     });
-  }, 60_000);
+  });
 
   afterAll(async () => { await db?.close(); });
 
@@ -62,11 +62,11 @@ describe("Vendas e inventário da F2 em PGlite", () => {
     expect((await lotRows()).map(({ balance }) => balance).sort()).toEqual([3, 5]);
   });
 
-  it("impede venda acima do saldo ou de produto controlado", async () => {
+  it.each(["controlled", "antimicrobial", "glp1"] as const)("impede venda acima do saldo ou de produto %s", async (classification) => {
     const lots = await lotRows();
     expect(() => planSaleLines(demand(9), catalog(), lots, today))
       .toThrow(expect.objectContaining({ code: "INSUFFICIENT_STOCK", message: expect.stringContaining("Dipirona teste") }));
-    const restricted = catalog().map((row) => ({ ...row, classification: "controlled" as const }));
+    const restricted = catalog().map((row) => ({ ...row, classification }));
     expect(() => planSaleLines(demand(1), restricted, lots, today))
       .toThrow(expect.objectContaining({ code: "RT_REQUIRED" }));
   });

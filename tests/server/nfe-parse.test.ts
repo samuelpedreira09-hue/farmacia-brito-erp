@@ -59,4 +59,20 @@ describe("Parser NF-e 4.00", () => {
     const xml = fixture("nfe-dois-lotes").replace(original, replacement);
     expect(() => parseNfe(xml)).toThrow(message);
   });
+  it.each([
+    [" un ", "120.0000", 12],
+    ["CX", "120.0000", 1],
+    ["UN", "115.0000", 1],
+    ["UN", "120.00000000000000001", 1],
+  ])("sugere o fator para unidade %s e quantidade tributável %s", (unit, quantity, factor) => {
+    const xml = fixture("nfe-dois-lotes").replace("<uTrib>UN</uTrib>", `<uTrib>${unit}</uTrib>`)
+      .replace("<qTrib>10.0000</qTrib>", `<qTrib>${quantity}</qTrib>`);
+    expect(parseNfe(xml).items.map(({ units_per_package, quantity, unit_cost }) =>
+      [units_per_package, quantity, unit_cost])).toEqual([[factor, 6, 10.9], [factor, 4, 10.9]]);
+  });
+
+  it("rejeita fator que excede o limite da conferência", () => {
+    const xml = fixture("nfe-dois-lotes").replace("<qTrib>10.0000</qTrib>", "<qTrib>100010.0000</qTrib>");
+    expect(() => parseNfe(xml)).toThrow("Item 1: o fator de embalagem (10001) supera o limite de 10.000");
+  });
 });
