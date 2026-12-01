@@ -124,12 +124,12 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
 - depende de: F2-T1-01
-[F2-T3-04] [T3B] [doing] Entradas (manual e NF-e)
+[F2-T3-04] [T3B] [review] (a6cc091; Maestro: sem bloqueantes; T2 revisa quando houver cota; prints pendentes) Entradas (manual e NF-e)
 - contexto: `/estoque/entradas` com duas abas (layoutId no indicador). Manual: ScannerInput com foco automático → products.getByEan → formulário lote/validade (dd/MM/yyyy com parseDateBR)/fabricação/quantidade/custo/fornecedor → stock.registerEntry; erro "validade diferente para o mesmo lote" exibido no campo. NF-e: upload do XML (arrastar ou escolher; lê o texto no navegador e envia em nfe.upload) → TELA DE CONFERÊNCIA (tabela dos itens: descrição da nota, sugestão com tipo de match, escolher outro produto via busca, ou "cadastrar novo" com mini-formulário; lote/validade editáveis e obrigatórios; destaque para itens sem sugestão) → Confirmar (nfe.confirm) só habilita com todos decididos; Cancelar rascunho; histórico (nfe.list). F4 abre a aba Manual.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom da conferência (botão Confirmar bloqueado até decidir tudo; erro de validade); prints.
 - depende de: F2-T2-03 (manual já pode ir com stock.registerEntry)
-[F2-T3-05] [T3B] [todo] Balcão e Inventário
+[F2-T3-05] [T3B] [doing] Balcão e Inventário
 - contexto: `/balcao`: ScannerInput sempre focado; cada leitura soma 1 ao item (ou adiciona); busca por nome via Ctrl+K/F2; carrinho com quantidade editável, preço do cadastro, total BRL; controlado/antimicrobiano → aviso bloqueante "Exige receita — encaminhe ao farmacêutico" (não entra no carrinho); Finalizar (F9) → sales.register; sucesso → toast + carrinho limpo + foco no scanner. `/estoque/inventario`: iniciar (descrição), bipar EAN → escolher o lote (lista FEFO) → digitar a contagem; lista com saldo do sistema × contado × diferença colorida; Fechar inventário com resumo das diferenças e confirmação; diferença em controlado avisa que exige RT.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom: leitura dupla soma quantidade, bloqueio de controlado, F9 finaliza; inventário mostra diferença; prints.
