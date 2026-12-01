@@ -130,7 +130,8 @@ export type ListOptionsOutput = Option[];
 // =====================================================================
 /** nfe.upload — recebe o XML (texto), faz o parse no servidor, grava rascunho e sugere produtos. */
 export const uploadNfeInput = z.object({
-  xml: z.string().min(100, "Arquivo XML vazio ou inválido").max(5_000_000, "XML grande demais (máx. 5 MB)"),
+  // limite casado com experimental.serverActions.bodySizeLimit = 8mb em next.config.ts (ADR-017)
+  xml: z.string().min(100, "Arquivo XML vazio ou inválido").max(3_000_000, "XML grande demais (máx. 3 MB)"),
 });
 export type UploadNfeInput = z.infer<typeof uploadNfeInput>;
 
