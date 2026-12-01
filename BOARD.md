@@ -81,12 +81,12 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite para list (filtros, paginação, below_min), create (controlado sem lista → VALIDATION), update de preço por estoquista → RT_REQUIRED, dashboard (shape completo); typecheck/lint/test verdes.
 - depende de: F2-T1-01
-[F2-T2-03] [T2] [doing] Importação de NF-e (XML) (review 1 em 9ad8de4: falta conferir soma dos qLote = qCom)
+[F2-T2-03] [T2] [review] Importação de NF-e (XML) (APROVADO em 63f5c71; merge com o login)
 - contexto: parser em `src/server/nfe/parse.ts` com fast-xml-parser (ADR-015): chave (infNFe@Id sem "NFe", 44 dígitos), ide (nNF, serie, dhEmi), emit (CNPJ, xNome, xFant, IE, fone, enderEmit → address {logradouro,numero,bairro,cidade,uf,cep}), det/prod (nItem, cProd, cEAN ou cEANTrib — "SEM GTIN" → null, xProd, NCM, qCom inteiro, vUnCom), med (cProdANVISA, vPMC), rastro (nLote, qLote, dFab, dVal). Um `det` com N `rastro` vira N itens (um por lote, quantidade = qLote). Sem rastro: lote/validade ficam vazios para a conferência preencher. Erros de XML → VALIDATION com mensagem pt-BR ("Arquivo não é uma NF-e válida", "NF-e sem itens"...). Actions: `nfe.upload` (parse → insere nfe_imports(draft, parsed com emit) + itens → sugestões: EAN exato em products, senão nome normalizado), `nfe.get`, `nfe.confirm` (rpc confirm_nfe_import), `nfe.cancel`, `nfe.list`. Duplicada (23505) → CONFLICT "Esta NF-e já foi importada".
 - arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fast-xml-parser)
 - critério de aceite: testes do parser com os XMLs de `tests/fixtures/nfe/` (F2-T4-01) cobrindo: 2 rastros no mesmo det, SEM GTIN, sem rastro, XML inválido; integração upload→confirm em PGlite; typecheck/lint/test verdes.
 - depende de: F2-T4-01
-[F2-T2-04] [T2] [doing] Vendas e inventário
+[F2-T2-04] [T2] [review] Vendas e inventário (APROVADO em 1200703; merge com o login)
 - contexto: `sales.register` (para cada item, planFefo; shortfall → INSUFFICIENT_STOCK com o nome do produto; depois rpc register_sale com as alocações), `sales.cancel` (só no mesmo dia em America/Bahia e só o vendedor ou admin: estorna cada movimento via register_movements com reverses_movement_id e marca a venda cancelled com cancel_reason), `inventory.start/get/recordCount/close` (get monta InventoryLine com o saldo atual de cada lote contado + lotes com saldo ainda não contados dos mesmos produtos).
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite: venda multi-lote, controlado bloqueado (RT_REQUIRED), venda acima do saldo, cancelamento (saldo volta), cancelamento em outro dia → BUSINESS_RULE; inventário com recontagem e fechamento; typecheck/lint/test verdes.
