@@ -1,0 +1,163 @@
+"use client";
+
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { formatDate, formatQuantity, type LotRow, type WriteOffExpiredOutput } from "@/lib/contracts";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
+import { callAction } from "@/lib/ui/api";
+import { actionQuery, invalidateStockViews } from "@/lib/ui/queries";
+
+export const DEFAULT_WRITE_OFF_REASON = "Baixa por vencimento";
+
+interface WriteOffExpiredDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** Confirmação → stock.writeOffExpired → resultado (baixados + controlados pulados por exigir RT). */
+export function WriteOffExpiredDialog({ open, onOpenChange }: WriteOffExpiredDialogProps) {
+  const client = useQueryClient();
+  const reasonId = useId();
+  const [reason, setReason] = useState(DEFAULT_WRITE_OFF_REASON);
+  const [result, setResult] = useState<WriteOffExpiredOutput | null>(null);
+  // Snapshot dos vencidos antes da baixa: dá nome aos lotes pulados (skipped_rt_required = lot_ids).
+  const [snapshot, setSnapshot] = useState<LotRow[]>([]);
+
+  const expired = useQuery({
+    ...actionQuery("stock.listLots", {
+      page: 1,
+      pageSize: 200,
+      sort: [{ id: "expires_on", desc: false }],
+      expiry_status: ["expired"],
+      only_with_balance: true,
+    }),
+    enabled: open && !result,
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (value: string) => unwrapResult(await callAction("stock.writeOffExpired", { reason: value })),
+    onSuccess: async (data) => {
+      setSnapshot(expired.data?.rows ?? []);
+      setResult(data);
+      await invalidateStockViews(client);
+    },
+  });
+
+  function close(next: boolean) {
+    if (next) return;
+    onOpenChange(false);
+    setResult(null);
+    setReason(DEFAULT_WRITE_OFF_REASON);
+    mutation.reset();
+  }
+
+  const trimmed = reason.trim();
+  const reasonInvalid = trimmed.length < 3;
+
+  if (result) {
+    const lotById = new Map(snapshot.map((l) => [l.lot_id, l]));
+    const lotsDone = new Set(result.movements.map((m) => m.lot_id)).size;
+    const units = result.movements.reduce((s, m) => s + Math.abs(m.quantity), 0);
+    return (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={close}
+        title="Baixa de vencidos concluída"
+        confirmLabel="Fechar"
+        hideCancel
+        onConfirm={() => close(false)}
+      >
+        <div data-slot="write-off-result" className="space-y-3 text-sm">
+          <p className="flex items-start gap-2 text-foreground">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-expiry-ok" aria-hidden="true" />
+            {lotsDone === 0
+              ? "Nenhum lote foi baixado."
+              : `${formatQuantity(lotsDone)} ${lotsDone === 1 ? "lote baixado" : "lotes baixados"} · ${formatQuantity(units)} un. retiradas do estoque.`}
+          </p>
+          {result.skipped_rt_required.length > 0 && (
+            <div role="status" data-slot="write-off-skipped" className="rounded-lg border border-class-controlled/30 bg-class-controlled-bg/40 p-3">
+              <p className="flex items-start gap-2 font-medium text-foreground">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {result.skipped_rt_required.length === 1
+                  ? "1 lote de controlado/antimicrobiano não foi baixado: exige o farmacêutico RT."
+                  : `${result.skipped_rt_required.length} lotes de controlados/antimicrobianos não foram baixados: exigem o farmacêutico RT.`}
+              </p>
+              <ul className="mt-2 space-y-1 pl-6 text-muted-foreground">
+                {result.skipped_rt_required.map((id) => {
+                  const lot = lotById.get(id);
+                  return (
+                    <li key={id}>
+                      {lot ? `${lot.product_name} · lote ${lot.lot_number} · venceu em ${formatDate(lot.expires_on)}` : `Lote ${id}`}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      </ConfirmDialog>
+    );
+  }
+
+  const rows = expired.data?.rows ?? [];
+  const totalUnits = rows.reduce((s, r) => s + r.balance, 0);
+  const restricted = rows.filter((r) => r.classification === "controlled" || r.classification === "antimicrobial").length;
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={close}
+      title="Baixar lotes vencidos?"
+      description="Cada lote vencido com saldo recebe uma movimentação de vencimento com o motivo abaixo. O saldo não pode ser editado depois: corrija só por estorno."
+      confirmLabel="Baixar vencidos"
+      destructive
+      pending={mutation.isPending}
+      confirmDisabled={reasonInvalid || expired.isPending || rows.length === 0}
+      onConfirm={() => mutation.mutate(trimmed)}
+    >
+      <div className="space-y-3 text-sm">
+        {expired.isPending ? (
+          <div className="h-5 w-48 animate-pulse rounded bg-muted" aria-label="Contando lotes vencidos" />
+        ) : expired.isError ? (
+          <p role="alert" className="text-destructive">
+            {errorMessage(expired.error, "Não foi possível contar os lotes vencidos.")}
+          </p>
+        ) : rows.length === 0 ? (
+          <p data-slot="write-off-none" className="text-foreground">Nenhum lote vencido com saldo. Nada a baixar.</p>
+        ) : (
+          <p data-slot="write-off-summary" className="text-foreground">
+            <strong>{formatQuantity(expired.data!.total)}</strong> {expired.data!.total === 1 ? "lote vencido" : "lotes vencidos"} ·{" "}
+            {formatQuantity(totalUnits)} un.
+            {restricted > 0 && (
+              <span className="block text-xs text-muted-foreground">
+                {restricted} de controlado/antimicrobiano: só o farmacêutico RT baixa; para outros perfis eles são pulados.
+              </span>
+            )}
+          </p>
+        )}
+        <div className="space-y-1.5">
+          <label htmlFor={reasonId} className="font-medium text-foreground">
+            Motivo
+          </label>
+          <input
+            id={reasonId}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={500}
+            aria-invalid={reasonInvalid || undefined}
+            className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive"
+          />
+          {reasonInvalid && <p className="text-xs text-destructive">Informe o motivo (mínimo 3 caracteres)</p>}
+        </div>
+        {mutation.isError && (
+          <p role="alert" className="flex items-start gap-2 text-destructive">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {errorMessage(mutation.error, "Não foi possível baixar os vencidos. Tente de novo.")}
+          </p>
+        )}
+      </div>
+    </ConfirmDialog>
+  );
+}
