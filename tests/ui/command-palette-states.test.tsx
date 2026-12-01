@@ -18,8 +18,12 @@ vi.mock("@/components/providers", () => ({
 }));
 
 const search = vi.fn();
-vi.mock("@/lib/ui/mocks/products", () => ({
-  mockSearchProducts: (...args: unknown[]) => search(...args),
+vi.mock("@/lib/ui/api", () => ({
+  callAction: (name: string, input?: unknown) => {
+    if (name !== "products.search") throw new Error(`action inesperada: ${name}`);
+    return search(input);
+  },
+  isMocked: () => false,
 }));
 
 const { CommandPalette } = await import("@/components/shell/command-palette");

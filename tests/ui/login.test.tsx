@@ -63,6 +63,8 @@ describe("/login", () => {
     expect(screen.getByText("A senha tem no mínimo 8 caracteres")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveAttribute("aria-invalid", "true");
     expect(callAction).not.toHaveBeenCalled();
+    // Fora do modo mock explícito não há dica de conta/senha de demonstração.
+    expect(screen.queryByText(/farmacia123/)).not.toBeInTheDocument();
   });
 
   it("credenciais erradas: alerta genérico, foco na senha e sem redirecionar", async () => {
