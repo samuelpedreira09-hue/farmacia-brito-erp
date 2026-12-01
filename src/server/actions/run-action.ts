@@ -30,8 +30,8 @@ export async function unwrap<T>(request: PromiseLike<{ data: T; error: { code: s
   return data;
 }
 
-export function required<T>(value: T | null): T {
-  if (value === null) throw new ActionError("NOT_FOUND");
+export function required<T>(value: T): NonNullable<T> {
+  if (value == null) throw new ActionError("NOT_FOUND");
   return value;
 }
 

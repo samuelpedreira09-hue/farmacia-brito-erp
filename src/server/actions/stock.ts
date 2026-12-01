@@ -65,7 +65,7 @@ export async function writeOffExpired(input: unknown) {
   return runAction(writeOffExpiredInput, input, async (db, data, role): Promise<WriteOffExpiredOutput> => {
     if (data.lot_id) required(await findLot(db, data.lot_id));
     const [lots, products] = await Promise.all([
-      balances(db, { lotId: data.lot_id, expired: true, positive: true }), productRows(db),
+      balances(db, { lotId: data.lot_id, expiryStatuses: ["expired"], positive: true }), productRows(db),
     ]);
     const restricted = new Set(products.filter((product) =>
       product.classification === "controlled" || product.classification === "antimicrobial",

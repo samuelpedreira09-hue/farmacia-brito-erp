@@ -1,6 +1,7 @@
 import { daysUntil, type ListLotsInput, type ListMovementsInput, type LotRow, type MovementRow, type Page, type PageQuery } from "@/lib/contracts";
 import { type DbClient } from "../actions/run-action";
-import { normalizeSearch, readPages } from "../read-pages";
+import { normalizeSearch } from "../normalize-search";
+import { readPages } from "../read-pages";
 import { balances, databaseToday, productRows } from "./repository";
 
 function pageRows<T extends object>(rows: T[], input: PageQuery): Page<T> {

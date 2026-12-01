@@ -1,4 +1,4 @@
-import type { LotBalance, RegisterEntryInput, StockMovement } from "@/lib/contracts";
+import type { ExpiryStatus, LotBalance, RegisterEntryInput, StockMovement } from "@/lib/contracts";
 import { unwrap, required, type DbClient } from "../actions/run-action";
 import { readPages } from "../read-pages";
 
@@ -17,13 +17,13 @@ export function findMovement(db: DbClient, id: number) {
   return unwrap(db.from("stock_movements").select("*").eq("id", id).maybeSingle());
 }
 
-export function balances(db: DbClient, filters: { productId?: string; lotId?: string; positive?: boolean; expired?: boolean } = {}) {
+export function balances(db: DbClient, filters: { productId?: string; lotId?: string; positive?: boolean; expiryStatuses?: ExpiryStatus[] } = {}) {
   return readPages<LotBalance>((from, to) => {
     let query = db.from("lot_balances").select("*");
     if (filters.productId) query = query.eq("product_id", filters.productId);
     if (filters.lotId) query = query.eq("lot_id", filters.lotId);
     if (filters.positive) query = query.gt("balance", 0);
-    if (filters.expired) query = query.eq("expiry_status", "expired");
+    if (filters.expiryStatuses?.length) query = query.in("expiry_status", filters.expiryStatuses);
     return query.order("lot_id").range(from, to);
   });
 }
