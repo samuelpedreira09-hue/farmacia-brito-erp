@@ -19,4 +19,4 @@ Uso: T2 → senior-backend, database-*, senior-security, tdd-guide. T3 → senio
 O Maestri roda em Windows 11 (o briefing citava macOS). Main em `C:\ESTOQUE FARMA`; worktrees `C:\fb-backend` (feat/backend), `C:\fb-frontend` (feat/frontend), `C:\fb-suporte` (chore/suporte). Agentes sincronizam com `git merge main` antes de cada tarefa nova.
 
 ## ADR-002 — Modelo do T4 · 2026-12-01 · aceito
-OpenCode com `opencode/deepseek-v4-pro` (o `flash` só para tarefas triviais).
+OpenCode com DeepSeek. Desejado: `opencode/deepseek-v4-pro`, mas a conta OpenCode está sem créditos (2026-12-01); usando `opencode/deepseek-v4.1-flash-free` até o usuário recarregar. Por isso o T4 recebe só tarefas pequenas e 100% especificadas.
