@@ -23,6 +23,7 @@ describe("Parser NF-e 4.00", () => {
   it("separa rastros com suas quantidades e mantém o nItem original", () => {
     const result = parseNfe(fixture("nfe-dois-lotes"));
     expect(result.header.parsed.original_item_numbers).toEqual(["1", "1"]);
+    expect(result.header.parsed.items).toEqual([{ nItem: "1", uCom: "UN", uTrib: "UN", qTrib: "10.0000" }]);
     expect(result.items).toMatchObject([
       { item_number: 1, quantity: 6, lot_number: "LOTE-TYL-L1", unit_cost: 10.9, anvisa_registry: "1100000000001" },
       { item_number: 2, quantity: 4, lot_number: "LOTE-TYL-L2", unit_cost: 10.9, expires_on: "2028-02-01" },
@@ -43,5 +44,19 @@ describe("Parser NF-e 4.00", () => {
     expect(() => parseNfe("<NFe><infNFe></NFe>")).toThrow("Arquivo não é uma NF-e válida");
     expect(() => parseNfe('<!DOCTYPE nfeProc [<!ENTITY x "valor">]>' + fixture("nfe-basica")))
       .toThrow("Arquivo não é uma NF-e válida");
+  });
+
+  it("rejeita quando a soma dos rastros difere da quantidade comercial", () => {
+    const xml = fixture("nfe-dois-lotes").replace("<qLote>4.0000</qLote>", "<qLote>3.0000</qLote>");
+    expect(() => parseNfe(xml)).toThrow("Item 1: a soma dos lotes (9) difere da quantidade da nota (10)");
+  });
+
+  it.each([
+    ["<qCom>10.0000</qCom>", "<qCom>10.5</qCom>", "Item 1: quantidade fracionada (10.5) não é suportada; confira a unidade"],
+    ["<dVal>2027-12-01</dVal>", "", "Item 1: informe uma validade válida no lote"],
+    ["<vUnCom>10.9000000000</vUnCom>", "<vUnCom>inválido</vUnCom>", "Item 1: valor unitário inválido"],
+  ])("identifica a falha de validação no item da NF-e", (original, replacement, message) => {
+    const xml = fixture("nfe-dois-lotes").replace(original, replacement);
+    expect(() => parseNfe(xml)).toThrow(message);
   });
 });

@@ -6,7 +6,8 @@ const invalid = "Arquivo não é uma NF-e válida";
 const text = z.string().trim().min(1);
 const date = z.iso.date();
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/).transform(Number).pipe(z.number().nonnegative());
-const quantity = decimal.pipe(z.number().int().positive().max(2_147_483_647));
+const wholeQuantity = /^\d+(?:\.0+)?$/;
+const quantity = z.string().regex(wholeQuantity).transform(Number).pipe(z.number().int().positive().max(2_147_483_647));
 type ParsedItem = Omit<NfeImportItem, "id" | "nfe_import_id" | "item_number" | "matched_product_id"> & {
   original_item_number: string;
 };
@@ -32,10 +33,36 @@ const itemSchema = z.object({
   prod: z.object({
     cProd: text, xProd: text, cEAN: z.string().optional(), cEANTrib: z.string().optional(),
     NCM: text.optional(), qCom: quantity, vUnCom: decimal,
+    uCom: text.optional(), uTrib: text.optional(), qTrib: text.optional(),
     med: z.object({ cProdANVISA: text.optional(), vPMC: decimal.optional() }).optional(),
     rastro: z.preprocess(asArray, z.array(traceSchema)),
   }),
 });
+
+const itemContext = z.object({
+  "@_nItem": z.string().regex(/^\d{1,9}$/),
+  prod: z.object({ qCom: z.string().max(30).optional() }),
+});
+
+function parseItem(raw: unknown) {
+  const item = itemSchema.safeParse(raw);
+  if (item.success) return item.data;
+  const context = itemContext.safeParse(raw);
+  if (context.success) {
+    const { "@_nItem": number, prod: { qCom } } = context.data;
+    for (const { path } of item.error.issues) {
+      if (path[0] !== "prod") continue;
+      if (path[1] === "qCom" && qCom && /^\d+\.\d+$/.test(qCom) && !wholeQuantity.test(qCom)) {
+        throw new NfeParseError(`Item ${number}: quantidade fracionada (${qCom}) não é suportada; confira a unidade`);
+      }
+      if (path[1] === "vUnCom") throw new NfeParseError(`Item ${number}: valor unitário inválido`);
+      if (path[1] === "rastro" && path[3] === "dVal") {
+        throw new NfeParseError(`Item ${number}: informe uma validade válida no lote`);
+      }
+    }
+  }
+  throw new NfeParseError(invalid);
+}
 
 const headerSchema = z.object({
   "@_Id": z.string().regex(/^NFe\d{44}$/),
@@ -86,8 +113,16 @@ export function parseNfe(xml: string) {
   const det = asArray(note.det);
   if (det.length === 0) throw new NfeParseError("NF-e sem itens");
 
+  const itemMetadata: { nItem: string; uCom?: string; uTrib?: string; qTrib?: string }[] = [];
   const items = det.flatMap<ParsedItem>((raw) => {
-    const { prod, "@_nItem": original_item_number } = validate(itemSchema, raw);
+    const { prod, "@_nItem": original_item_number } = parseItem(raw);
+    itemMetadata.push({ nItem: original_item_number, uCom: prod.uCom, uTrib: prod.uTrib, qTrib: prod.qTrib });
+    if (prod.rastro.length > 0) {
+      const total = prod.rastro.reduce((sum, lot) => sum + lot.qLote, 0);
+      if (total !== prod.qCom) {
+        throw new NfeParseError(`Item ${original_item_number}: a soma dos lotes (${total}) difere da quantidade da nota (${prod.qCom})`);
+      }
+    }
     const common = {
       original_item_number,
       supplier_code: prod.cProd,
@@ -119,6 +154,7 @@ export function parseNfe(xml: string) {
       total_amount: note.total.ICMSTot.vNF,
       parsed: {
         original_item_numbers: items.map((item) => item.original_item_number),
+        items: itemMetadata,
         emit: {
           cnpj: emit.CNPJ, legal_name: emit.xNome, trade_name: emit.xFant ?? null,
           state_registration: emit.IE ?? null, phone: address?.fone ?? null, email: emit.email ?? null,
