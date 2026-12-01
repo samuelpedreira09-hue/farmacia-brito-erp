@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { X } from "lucide-react";
+import { useModalFocus } from "@/lib/ui/use-modal-focus";
 import { cn } from "@/lib/utils";
 
 export interface DrawerProps {
@@ -23,15 +24,6 @@ const SIZE_CLASS = {
   lg: "max-w-2xl",
 };
 
-const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(", ");
-
 export function Drawer({
   open,
   onOpenChange,
@@ -46,70 +38,9 @@ export function Drawer({
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const rafId = window.requestAnimationFrame(() => {
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      const first = focusables[0];
-      if (first) {
-        first.focus();
-      } else {
-        panel.focus();
-      }
-    });
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onOpenChange(false);
-        return;
-      }
-
-      if (event.key === "Tab") {
-        const panel = panelRef.current;
-        if (!panel) return;
-        const focusables = Array.from(
-          panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-
-        if (focusables.length === 0) {
-          event.preventDefault();
-          return;
-        }
-
-        const first = focusables[0]!;
-        const last = focusables[focusables.length - 1]!;
-        const active = document.activeElement;
-
-        if (event.shiftKey) {
-          if (active === first || !panel.contains(active)) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (active === last || !panel.contains(active)) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-      previousFocusRef.current?.focus?.();
-    };
-  }, [open, onOpenChange]);
+  // Ciclo de foco modal: só reinicia quando `open` muda (callback inline não reabre o foco).
+  useModalFocus({ open, containerRef: panelRef, onClose: () => onOpenChange(false) });
 
   const initialX = side === "right" ? "100%" : "-100%";
 
