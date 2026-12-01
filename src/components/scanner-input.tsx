@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { m, useReducedMotion } from "motion/react";
 import { Barcode, CheckCircle2, XCircle } from "lucide-react";
-import { isValidEanCode } from "@/lib/ui/ean";
+import { isValidEan, onlyDigits } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 
 export interface ScannerInputProps {
@@ -69,8 +69,9 @@ export function ScannerInput({
     const trimmed = rawInput.trim();
     if (!trimmed) return;
 
-    const digits = trimmed.replace(/\s+/g, "");
-    if (!isValidEanCode(digits)) {
+    // Aceita só dígitos com separadores visuais (espaço, hífen, ponto); repassa apenas os dígitos.
+    const digits = onlyDigits(trimmed);
+    if (!/^[\d\s.-]+$/.test(trimmed) || !isValidEan(digits)) {
       const msg =
         "Código de barras inválido. Informe um EAN/GTIN de 8, 12, 13 ou 14 dígitos válido.";
       setFeedback("error");
