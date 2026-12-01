@@ -10,6 +10,14 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - Leitura obrigatória: AGENTS.md, DECISIONS.md (todos os ADRs, em especial 005, 009, 010, 011, 014 e 015), `/src/lib/contracts/*`, `supabase/migrations/*`.
 - Next 16: confira APIs em `node_modules/next/dist/docs/` antes de usar (ex.: `middleware` virou `proxy`).
 
+## Estado do Maestro (para retomar em sessão nova) — atualizado 01/12/2026
+- **Supabase real:** projeto `farmacia-brito-erp`, ref `pldblxsfpgajaulqtkwo` (sa-east-1). Migrações aplicadas via MCP: 0100–0700 e 20261202000100/0200/0300 (TODAS as de `supabase/migrations`). Seed carregado (200 produtos, 401 lotes) com `scripts/seed-remote.mts`. 4 usuários de dev (ADR-016); as senhas estão com o usuário, NÃO no repo. A cada migração nova: aplicar no projeto, rodar advisors (security + performance) e conferir os tipos gerados (ADR-013).
+- **Branches aprovadas e ainda não mescladas:** `feat/backend` (F2-T2-01..04 + 06, HEAD bb9895b). Ela entra no main JUNTO com `feat/frontend` pelo commit de integração do T3B (ele faz `git merge feat/backend` + liga as actions reais em src/lib/ui/api.ts com falha fechada + safeNext com URL). Fluxo: T3B reporta "F2-T3-01 review 2 + integração" → T2 re-revisa → Maestro faz o merge de feat/frontend no main, roda typecheck/lint/test/build e o E2E com E2E_EMAIL/E2E_PASSWORD (conta estoque@).
+- **Depois do merge:** o T3B segue com F2-T3-02 (dados reais), depois F2-T3-04 (Entradas/NF-e com units_per_package, ADR-018) e F2-T3-05 (Balcão com bloqueio de controlado/antimicrobiano/GLP-1 + Inventário). O T2 faz os reviews (F2-T2-05). O T4 está livre.
+- **Cotas:** o T3 (Antigravity) volta por volta de 08/12 (aí o frontend pode voltar a ele). O Codex (T2) tem limite de 5 h e estoura com frequência. O T4 usa DeepSeek grátis.
+- **Lições:** (1) só commitar com `pnpm typecheck` em exit 0 (houve 2 deslizes); (2) `SELECT ... FOR UPDATE` passa pela política RLS de UPDATE (ADR-014); (3) Zod 4: `.partial()` preserva `.default()` (ADR-017); (4) o Supabase concede DELETE/TRUNCATE por padrão (ADR-012); (5) sem Python nem Docker na máquina; Node 26 roda .mts nativo.
+- **Próxima fase (F3):** Controlados (receita + dispensação para controlled/antimicrobial/glp1, escrituração e XML SNGPC), Relatórios, Usuários e permissões, Auditoria. Contratos e migração do Maestro ANTES de delegar.
+
 ## F0 — Fundação (Maestro)
 [F0-01] [T1] [done] Passo 0: orquestra, worktrees, regras (CLAUDE.md, AGENTS.md, GEMINI.md)
 [F0-02] [T1] [done] Scaffold Next.js 16 + Tailwind 4 + shadcn + Supabase config + CI (GitHub Actions) + Vitest/Playwright
