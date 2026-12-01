@@ -1,12 +1,10 @@
-import { PackagePlus } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { EntriesView } from "@/components/entries/entries-view";
 
 export default function EntradasPage() {
   return (
-    <PlaceholderPage
-      title="Entradas"
-      description="Recebimento de mercadorias, conferência de NF-e XML e registro de lotes."
-      icon={PackagePlus}
-    />
+    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse rounded-xl bg-muted" aria-label="Carregando entradas" />}>
+      <EntriesView />
+    </Suspense>
   );
 }

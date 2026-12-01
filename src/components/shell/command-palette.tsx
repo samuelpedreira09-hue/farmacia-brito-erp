@@ -11,6 +11,7 @@ import { BadgeClasse } from "@/components/badge-classe";
 import { useTheme } from "@/components/providers";
 import { formatBRL, formatQuantity } from "@/lib/contracts";
 import { callAction } from "@/lib/ui/api";
+import { dispatchProductPicked } from "@/lib/ui/product-picked";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { ALL_NAV_ITEMS } from "@/lib/ui/navigation";
 import { isAnyModalOpen, useModalFocus } from "@/lib/ui/use-modal-focus";
@@ -204,6 +205,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                         key={hit.id}
                         value={`product-${hit.id}-${hit.name}-${hit.ean ?? ""}`}
                         onSelect={() => {
+                          // Telas como o Balcão podem consumir o produto (preventDefault) em vez de navegar.
+                          if (!dispatchProductPicked(hit)) {
+                            handleOpenChange(false);
+                            return;
+                          }
                           toast.info(`Produto selecionado: ${hit.name}`);
                           navigateTo(`/estoque/produtos?q=${encodeURIComponent(hit.ean ?? hit.name)}`);
                         }}

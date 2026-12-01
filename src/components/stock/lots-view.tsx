@@ -19,6 +19,7 @@ import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/ui/action-error";
 import { actionQuery } from "@/lib/ui/queries";
+import { qFromParam } from "@/lib/ui/url-query";
 import { cn } from "@/lib/utils";
 import { LotDrawer, type LotRef } from "./lot-drawer";
 import { WriteOffExpiredDialog } from "./write-off-expired-dialog";
@@ -40,11 +41,6 @@ export function parseStatusParam(value: string | null): ExpiryStatus[] {
     .filter((r) => r.success)
     .map((r) => r.data);
   return STATUS_ORDER.filter((s) => valid.includes(s));
-}
-
-/** ?q= da URL → busca válida no contrato (trim, máx. 100). */
-export function qFromParam(value: string | null): string | undefined {
-  return value?.trim().slice(0, 100) || undefined;
 }
 
 const EMPTY_PAGE = { rows: [] as LotRow[], total: 0, page: 1, pageSize: 25 };
