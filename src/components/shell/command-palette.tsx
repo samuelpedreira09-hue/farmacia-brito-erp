@@ -71,7 +71,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   // Sem termo não há busca: a action exige q com 1+ caractere (searchProductsInput).
   const products = useQuery({
     queryKey: ["command-palette-products", searchTerm],
-    queryFn: async () => unwrapResult(await mockSearchProducts(searchTerm, 8)),
+    queryFn: async () => unwrapResult(await mockSearchProducts({ q: searchTerm, limit: 8 })),
     enabled: open && hasSearchTerm,
     placeholderData: keepPreviousData,
   });

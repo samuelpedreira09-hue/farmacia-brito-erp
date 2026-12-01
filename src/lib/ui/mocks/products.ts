@@ -1,5 +1,7 @@
 import {
+  fail,
   ok,
+  searchProductsInput,
   todayInAppTz,
   daysUntil,
   getExpiryStatus,
@@ -18,7 +20,7 @@ function addDaysIso(baseIso: string, deltaDays: number): string {
 export const MOCK_PRODUCTS: ProductSearchHit[] = [
   {
     id: "10000000-0000-4000-8000-000000000001",
-    ean: "7891058000112",
+    ean: "7891058000110",
     name: "Dipirona Monoidratada 500mg",
     active_ingredient: "Dipirona sódica",
     presentation: "Caixa com 20 comprimidos",
@@ -38,7 +40,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
   {
     id: "10000000-0000-4000-8000-000000000003",
-    ean: "7896226500127",
+    ean: "7896226500126",
     name: "Rivotril 2mg",
     active_ingredient: "Clonazepam",
     presentation: "Caixa com 30 comprimidos",
@@ -48,7 +50,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
   {
     id: "10000000-0000-4000-8000-000000000004",
-    ean: "7897705201230",
+    ean: "7897705201237",
     name: "Ozempic 1mg/dose",
     active_ingredient: "Semaglutida",
     presentation: "Sistema de aplicação 3mL",
@@ -58,7 +60,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
   {
     id: "10000000-0000-4000-8000-000000000005",
-    ean: "7896714200456",
+    ean: "7896714200453",
     name: "Losartana Potássica 50mg",
     active_ingredient: "Losartana potássica",
     presentation: "Caixa com 30 comprimidos",
@@ -68,7 +70,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
   {
     id: "10000000-0000-4000-8000-000000000006",
-    ean: "7896112100789",
+    ean: "7896112100782",
     name: "Azitromicina 500mg",
     active_ingredient: "Azitromicina di-hidratada",
     presentation: "Caixa com 5 comprimidos",
@@ -88,7 +90,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
   {
     id: "10000000-0000-4000-8000-000000000008",
-    ean: "7896006200334",
+    ean: "7896006200338",
     name: "Frontal 0,5mg",
     active_ingredient: "Alprazolam",
     presentation: "Caixa com 30 comprimidos",
@@ -98,6 +100,7 @@ export const MOCK_PRODUCTS: ProductSearchHit[] = [
   },
 ];
 
+/** Mesma normalização da busca no banco (ADR-011): minúsculas e sem acentos. */
 function normalizeText(value: string): string {
   return value
     .normalize("NFD")
@@ -106,34 +109,50 @@ function normalizeText(value: string): string {
     .trim();
 }
 
+const byName = (a: ProductSearchHit, b: ProductSearchHit) => a.name.localeCompare(b.name, "pt-BR");
+
+/**
+ * Mock de `products.search` com o mesmo contrato da action real:
+ * recebe `{ q, limit }`, valida com `searchProductsInput` (q vazio → VALIDATION) e
+ * ranqueia como o ADR-011: EAN exato (só quando q tem apenas dígitos) > prefixo > contém,
+ * desempate por nome. EAN parcial NÃO encontra produto.
+ */
 export async function mockSearchProducts(
-  query: string,
-  limit = 10,
+  input: unknown,
 ): Promise<ActionResult<SearchProductsOutput>> {
-  const q = normalizeText(query);
-  if (!q) {
-    return ok(MOCK_PRODUCTS.slice(0, limit));
+  const parsed = searchProductsInput.safeParse(input);
+  if (!parsed.success) {
+    return fail("VALIDATION", "Digite ao menos 1 caractere para buscar produtos.", {
+      q: parsed.error.issues.map((issue) => issue.message),
+    });
   }
+  const { q: rawQ, limit } = parsed.data;
+  const q = normalizeText(rawQ);
 
   const exactEan: ProductSearchHit[] = [];
   const prefixMatches: ProductSearchHit[] = [];
   const containsMatches: ProductSearchHit[] = [];
+  const isDigitsOnly = /^\d+$/.test(q);
 
   for (const product of MOCK_PRODUCTS) {
-    const ean = product.ean ?? "";
     const name = normalizeText(product.name);
     const ingredient = normalizeText(product.active_ingredient ?? "");
 
-    if (ean === q) {
+    if (isDigitsOnly && product.ean === q) {
       exactEan.push(product);
-    } else if (name.startsWith(q) || ingredient.startsWith(q) || ean.startsWith(q)) {
+    } else if (name.startsWith(q) || ingredient.startsWith(q)) {
       prefixMatches.push(product);
-    } else if (name.includes(q) || ingredient.includes(q) || ean.includes(q)) {
+    } else if (name.includes(q) || ingredient.includes(q)) {
       containsMatches.push(product);
     }
   }
 
-  return ok([...exactEan, ...prefixMatches, ...containsMatches].slice(0, limit));
+  return ok(
+    [...exactEan.sort(byName), ...prefixMatches.sort(byName), ...containsMatches.sort(byName)].slice(
+      0,
+      limit,
+    ),
+  );
 }
 
 export function buildMockLots(today: string = todayInAppTz()): LotRow[] {
@@ -208,6 +227,38 @@ export function buildMockLots(today: string = todayInAppTz()): LotRow[] {
       deltaDays: 290,
       balance: 11,
       location: "Cofre B1",
+    },
+    {
+      lotId: "20000000-0000-4000-8000-000000000009",
+      product: MOCK_PRODUCTS[0]!,
+      lotNumber: "LOT-2507C",
+      deltaDays: 410,
+      balance: 96,
+      location: "G01 · P2",
+    },
+    {
+      lotId: "20000000-0000-4000-8000-000000000010",
+      product: MOCK_PRODUCTS[1]!,
+      lotNumber: "AMX-2611",
+      deltaDays: 118,
+      balance: 30,
+      location: "G03 · P1",
+    },
+    {
+      lotId: "20000000-0000-4000-8000-000000000011",
+      product: MOCK_PRODUCTS[6]!,
+      lotNumber: "OME-4120",
+      deltaDays: 7,
+      balance: 18,
+      location: "G05 · P1",
+    },
+    {
+      lotId: "20000000-0000-4000-8000-000000000012",
+      product: MOCK_PRODUCTS[4]!,
+      lotNumber: "LOS-0904",
+      deltaDays: -12,
+      balance: 5,
+      location: "G02 · P4",
     },
   ];
 

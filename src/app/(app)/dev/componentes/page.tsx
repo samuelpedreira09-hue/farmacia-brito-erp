@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import {
   formatDate,
   formatQuantity,
+  pageQuerySchema,
   type LotRow,
   type Page,
   type PageQuery,
@@ -47,7 +48,7 @@ export default function ComponentesShowcasePage() {
 
   const [query, setQuery] = useState<PageQuery>({
     page: 1,
-    pageSize: 5,
+    pageSize: 10,
     sort: [{ id: "days_to_expiry", desc: false }],
     q: undefined,
   });
@@ -340,7 +341,7 @@ export default function ComponentesShowcasePage() {
           columns={columns}
           data={pagedLots}
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={(next) => setQuery(pageQuerySchema.parse(next))}
           loading={tableStateMode === "loading"}
           searchPlaceholder="Buscar por produto, lote ou EAN..."
           csvColumns={csvColumns}
@@ -354,7 +355,7 @@ export default function ComponentesShowcasePage() {
             label: "Restaurar dados",
             onClick: () => {
               setTableStateMode("data");
-              setQuery({ page: 1, pageSize: 5, sort: [], q: undefined });
+              setQuery({ page: 1, pageSize: 10, sort: [], q: undefined });
             },
           }}
         />
