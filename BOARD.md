@@ -11,7 +11,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - Next 16: confira APIs em `node_modules/next/dist/docs/` antes de usar (ex.: `middleware` virou `proxy`).
 
 ## Estado do Maestro (para retomar em sessão nova) — atualizado 01/12/2026
-- **Supabase real:** projeto `farmacia-brito-erp`, ref `pldblxsfpgajaulqtkwo` (sa-east-1). Migrações aplicadas via MCP: 0100–0700 e 20261202000100/0200/0300 (TODAS as de `supabase/migrations`). Seed carregado (200 produtos, 401 lotes) com `scripts/seed-remote.mts`. 4 usuários de dev (ADR-016); as senhas estão com o usuário, NÃO no repo. A cada migração nova: aplicar no projeto, rodar advisors (security + performance) e conferir os tipos gerados (ADR-013).
+- **Supabase real:** projeto `farmacia-brito-erp`, ref `pldblxsfpgajaulqtkwo` (sa-east-1). Migrações aplicadas via MCP: 0100–0700 e 20261202000100/0200/0300 + 20261203000100 (TODAS as de `supabase/migrations`). Seed carregado (200 produtos, 401 lotes) com `scripts/seed-remote.mts`. 4 usuários de dev (ADR-016); as senhas estão com o usuário, NÃO no repo. A cada migração nova: aplicar no projeto, rodar advisors (security + performance) e conferir os tipos gerados (ADR-013).
 - **Integração da F2 FEITA:** merge f35d1c9 (backend inteiro + login + Dashboard + registry real). E2E com login real verde (f936362), rodando com E2E_EMAIL/E2E_PASSWORD da conta estoque@.
 - **Depois do merge:** o T3B segue com F2-T3-02 (dados reais), depois F2-T3-04 (Entradas/NF-e com units_per_package, ADR-018) e F2-T3-05 (Balcão com bloqueio de controlado/antimicrobiano/GLP-1 + Inventário). O T2 faz os reviews (F2-T2-05). O T4 está livre.
 - **Cotas:** o T3 (Antigravity) volta por volta de 08/12 (aí o frontend pode voltar a ele). O Codex (T2) tem limite de 5 h e estoura com frequência. O T4 usa DeepSeek grátis.
@@ -152,9 +152,19 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - critério de aceite: README renderiza sem erros de markdown; todos os comandos citados existem no package.json.
 - depende de: —
 
+## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
+[F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
+[F3-T1-02] [T1] [todo] SNGPC: layout XML da ANVISA + migração de exportação; Relatórios; Usuários/permissões; Auditoria (contratos antes de delegar)
+[F3-T2-01] [T2] [todo] Actions de dispensação
+- contexto: `dispensation.create` (valida com createDispensationInput; para cada item, planeja FEFO só com lotes não vencidos e com saldo, igual à venda; shortfall → INSUFFICIENT_STOCK; chama rpc create_dispensation com as alocações), `dispensation.finalize` (rpc finalize_dispensation; P0003 → RT_REQUIRED), `dispensation.cancel`, `dispensation.list` (DispensationRow, paginação no banco; pendentes primeiro; junte profiles, prescriptions e dispensation_items/lots/products). Mensagens do banco repassadas (ADR-010).
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite: fluxo completo balconista → RT, lista B sem CPF → BUSINESS_RULE, finalizar por balconista → RT_REQUIRED, receita vencida, GLP-1 com receita comum; typecheck/lint/test verdes.
+- depende de: F3-T1-01
+
 ## Perguntas abertas ao usuário
 - ~~Criar o projeto Supabase~~ FEITO (ADR-012)
 - ~~ADR-006~~ CONFIRMADO pelo usuário (01/12/2026)
 - Recarregar créditos do OpenCode para usar DeepSeek V4 Pro no T4?
 - ~~Unidade de embalagem na NF-e~~ DECIDIDO: quantidade tributável + correção na conferência (ADR-018)
 - ~~GLP-1~~ DECIDIDO: bloqueado no Balcão, vai para o fluxo de receita (ADR-018)
+- Para o RT (ADR-019): limite de quantidade por receita (ex.: 60 dias de tratamento em B/C)? receita de lista A de outra UF? dispensação parcial?
