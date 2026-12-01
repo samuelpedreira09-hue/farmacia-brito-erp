@@ -60,3 +60,17 @@ A importação de NF-e (F2) deve usar a mesma RPC, passando `p_nfe_import_id`.
 Listas (`stock.listLots`, `stock.listMovements` e as próximas) paginam, ordenam e filtram NO BANCO, com `.range()`, `.order()`, `.ilike('search_text', ...)` e `select('*', { count: 'exact' })`. É proibido carregar a tabela inteira e paginar em memória: `stock_movements` cresce a cada venda.
 Views de apoio (migração 0400, security_invoker): `v_lot_rows` (contrato LotRow, mais `product_active` e `search_text`) e `v_movement_rows` (MovementRow, mais `search_text`). Ordenação permitida só por colunas da view (whitelist no T2).
 Mensagens de erro: para SQLSTATE P0001–P0005, a action repassa `error.message` do banco, que já vem em pt-BR e com detalhes (lote, datas). Para os demais códigos, usa a mensagem genérica, para não vazar detalhes internos.
+
+## ADR-011 — Busca de produtos no banco · 2026-12-01 · aceito
+`products.search` não pode carregar o catálogo inteiro, porque roda a cada tecla do Ctrl+K. A migração 0500 cria `search_normalize(text)` (IMMUTABLE: lower + translate de acentos) e as colunas geradas `products.search_name` e `products.search_ingredient`, com índices `text_pattern_ops` parciais (`where active`).
+A busca é feita em até 3 consultas limitadas: (1) `eq('ean', q)` quando q tem só dígitos; (2) prefixo: `.or('search_name.like.<t>*,search_ingredient.like.<t>*')`; (3) contém: `.or('search_name.like.*<t>*,search_ingredient.like.*<t>*')`. Cada uma com `.eq('active', true).limit(limit)`, onde `<t>` é o termo normalizado do mesmo jeito no TS (`normalizeSearch`) e com `%`, `_`, `*` e `,` escapados. Deduplicar e ranquear em TS (EAN > prefixo > contém > nome).
+`alerts.list` pode continuar lendo `products` (id, name, min_stock, active) inteiro: é limitado pelo tamanho do catálogo, não cresce com as vendas. Revisitar na F4 (performance).
+
+## ADR-012 — Projeto Supabase na nuvem + endurecimento · 2026-12-01 · aceito
+Projeto `farmacia-brito-erp` (ref `pldblxsfpgajaulqtkwo`, região sa-east-1/São Paulo, org do usuário), criado com autorização do usuário. Migrações 0100–0700 aplicadas via MCP, na mesma ordem dos arquivos. `.env.local` (fora do git) com URL e chave publicável em main e worktrees. A chave secreta não foi gravada.
+Os advisors apontaram coisas que o PGlite não mostra. O Supabase concede ALL (inclusive DELETE e TRUNCATE, que ignora RLS) a anon/authenticated por default privileges. A migração 0600 zera e regranteia o mínimo, tira EXECUTE das funções de trigger e fixa search_path. A 0700 reescreve as políticas com `(select auth.uid())` e cria os índices de FK. Teste de regressão: `tests/db/grants.test.ts`.
+Avisos restantes, intencionais: `current_app_role`, `has_role` e `is_active_user` são SECURITY DEFINER executáveis por authenticated, porque as políticas RLS e o T2 usam. Os "índices não usados" são de projeto novo.
+Toda migração nova: aplicar também no projeto e rodar os advisors (security e performance).
+
+## ADR-013 — Tipos: curados como contrato, gerados para conferência · 2026-12-01 · aceito
+`supabase gen types` marca toda coluna de view como anulável e tipa o retorno de `register_entry` como Json. Os tipos curados (`database.types.ts`) seguem como contrato: são mais estritos e já são usados pelo T2. A cada migração, o Maestro gera os tipos pelo MCP e confere colunas, enums e funções contra os curados. Na conferência de 2026-12-01 não houve divergência.
