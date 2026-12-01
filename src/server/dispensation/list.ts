@@ -1,7 +1,10 @@
-import type { DispensationRow, ListDispensationsInput, ListDispensationsOutput } from "@/lib/contracts";
+import type { z } from "zod";
+import type { DispensationRow, ListDispensationsOutput, listDispensationsInput } from "@/lib/contracts";
 import type { DbClient } from "../actions/run-action";
 import { normalizeSearch } from "../normalize-search";
 import { likePattern, readPage, regexPattern, stableSort } from "../page-query";
+
+type ListDispensationsInput = z.infer<typeof listDispensationsInput>;
 
 const columns = "id,status,created_at,created_by_name,finalized_at,finalized_by_name,patient_name,prescriber,prescription_kind,items";
 const sortKeys = new Set(columns.split(",").filter((column) => column !== "items"));
