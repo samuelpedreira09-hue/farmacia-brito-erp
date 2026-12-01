@@ -355,7 +355,14 @@ export default function ComponentesShowcasePage() {
           columns={columns}
           data={pagedLots}
           query={query}
-          onQueryChange={(next) => setQuery(pageQuerySchema.parse(next))}
+          onQueryChange={(next) => {
+            const parsed = pageQuerySchema.safeParse(next);
+            if (!parsed.success) {
+              toast.error("Filtro inválido. Confira a busca e tente de novo.");
+              return;
+            }
+            setQuery(parsed.data);
+          }}
           loading={tableStateMode === "loading"}
           // Com TanStack Query: error={q.isError ? errorMessage(q.error) : null} e onRetry={() => q.refetch()}
           // (errorMessage/unwrapResult em @/lib/ui/action-error). Aqui simulamos um ActionResult de falha.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   flexRender,
   type ColumnVisibilityState,
@@ -28,7 +28,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import type { Page, PageQuery } from "@/lib/contracts";
+import { pageQuerySchema, type Page, type PageQuery } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +101,17 @@ export function buildCsvContent<T>(
   return `\uFEFF${[headerLine, ...dataLines].join("\r\n")}`;
 }
 
+/** Limite do termo de busca: mesmo `max(100)` de `pageQuerySchema.q`. */
+export const SEARCH_MAX_LENGTH = 100;
+
+const SEARCH_TOO_LONG_MESSAGE = `A busca aceita no máximo ${SEARCH_MAX_LENGTH} caracteres.`;
+
+/** Converte a falha do pageQuerySchema numa mensagem pt-BR curta para o usuário. */
+function pageQueryErrorMessage(issues: { path: PropertyKey[] }[]): string {
+  if (issues.some((issue) => issue.path[0] === "q")) return SEARCH_TOO_LONG_MESSAGE;
+  return "Não foi possível aplicar o filtro. Recarregue a página e tente de novo.";
+}
+
 export type DataTableColumnDef<T extends RowData> = LegacyColumnDef<T, unknown>;
 
 export interface DataTableProps<T extends RowData> {
@@ -157,6 +168,8 @@ export function DataTable<T extends RowData>({
   const [presetName, setPresetName] = useState("");
   const [searchDraft, setSearchDraft] = useState(query.q ?? "");
   const [prevQueryQ, setPrevQueryQ] = useState(query.q);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchErrorId = useId();
 
   if (prevQueryQ !== query.q) {
     setPrevQueryQ(query.q);
@@ -193,6 +206,17 @@ export function DataTable<T extends RowData>({
     }
   };
 
+  /** Só emite PageQuery válido no contrato; se falhar, não emite e mostra o erro inline. */
+  const emitQuery = (next: PageQuery) => {
+    const parsed = pageQuerySchema.safeParse(next);
+    if (!parsed.success) {
+      setSearchError(pageQueryErrorMessage(parsed.error.issues));
+      return;
+    }
+    setSearchError(null);
+    onQueryChange(parsed.data);
+  };
+
   const sorting: SortingState = useMemo(
     () => query.sort.map((s) => ({ id: s.id, desc: s.desc })),
     [query.sort],
@@ -212,7 +236,7 @@ export function DataTable<T extends RowData>({
     onSortingChange: (updater) => {
       const nextSorting =
         typeof updater === "function" ? updater(sorting) : updater;
-      onQueryChange({
+      emitQuery({
         ...query,
         page: 1,
         sort: nextSorting.map((s) => ({ id: s.id, desc: s.desc })),
@@ -307,7 +331,7 @@ export function DataTable<T extends RowData>({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onQueryChange({
+            emitQuery({
               ...query,
               page: 1,
               q: searchDraft.trim() || undefined,
@@ -322,17 +346,44 @@ export function DataTable<T extends RowData>({
           <input
             type="search"
             value={searchDraft}
+            maxLength={SEARCH_MAX_LENGTH}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData("text");
+              const el = e.currentTarget;
+              const start = el.selectionStart ?? searchDraft.length;
+              const end = el.selectionEnd ?? searchDraft.length;
+              const combined = searchDraft.slice(0, start) + pasted + searchDraft.slice(end);
+              if (combined.length <= SEARCH_MAX_LENGTH) return;
+              e.preventDefault();
+              setSearchDraft(combined.slice(0, SEARCH_MAX_LENGTH));
+              setSearchError(
+                `${SEARCH_TOO_LONG_MESSAGE} O texto colado tinha ${combined.length} e foi cortado.`,
+              );
+            }}
             onChange={(e) => {
-              const next = e.target.value;
+              const next = e.target.value.slice(0, SEARCH_MAX_LENGTH);
               setSearchDraft(next);
+              setSearchError(null);
               if (next === "" && query.q) {
-                onQueryChange({ ...query, page: 1, q: undefined });
+                emitQuery({ ...query, page: 1, q: undefined });
               }
             }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
+            aria-invalid={searchError ? true : undefined}
+            aria-describedby={searchError ? searchErrorId : undefined}
             className="h-9 w-full rounded-lg border border-input bg-background pr-3 pl-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/40"
           />
+          {searchError && (
+            <p
+              id={searchErrorId}
+              role="alert"
+              data-slot="table-search-error"
+              className="absolute top-full left-0 z-10 mt-1 rounded-md border border-destructive/40 bg-popover px-2 py-1 text-xs font-medium text-destructive shadow-sm"
+            >
+              {searchError}
+            </p>
+          )}
         </form>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -418,7 +469,7 @@ export function DataTable<T extends RowData>({
                           <button
                             type="button"
                             onClick={() => {
-                              onQueryChange({
+                              emitQuery({
                                 ...query,
                                 page: 1,
                                 q: preset.q,
@@ -602,7 +653,7 @@ export function DataTable<T extends RowData>({
                       Os dados mudaram desde a última consulta. Há {data.total} registro(s) em {totalPages} página(s).
                     </p>
                     <div className="pt-2">
-                      <Button type="button" size="sm" onClick={() => onQueryChange({ ...query, page: totalPages })}>
+                      <Button type="button" size="sm" onClick={() => emitQuery({ ...query, page: totalPages })}>
                         Ir para a última página
                       </Button>
                     </div>
@@ -703,7 +754,7 @@ export function DataTable<T extends RowData>({
               aria-label="Página anterior"
               disabled={loading || Boolean(error) || data.page <= 1}
               onClick={() =>
-                onQueryChange({
+                emitQuery({
                   ...query,
                   page: Math.max(1, Math.min(totalPages, data.page - 1)),
                 })
@@ -718,7 +769,7 @@ export function DataTable<T extends RowData>({
               aria-label="Próxima página"
               disabled={loading || Boolean(error) || data.page >= totalPages}
               onClick={() =>
-                onQueryChange({
+                emitQuery({
                   ...query,
                   page: Math.min(totalPages, data.page + 1),
                 })

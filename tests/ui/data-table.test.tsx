@@ -6,7 +6,7 @@ import {
   DataTable,
   type DataTableColumnDef,
 } from "@/components/data-table";
-import type { Page, PageQuery } from "@/lib/contracts";
+import { pageQuerySchema, type Page, type PageQuery } from "@/lib/contracts";
 
 afterEach(cleanup);
 
@@ -223,5 +223,64 @@ describe("DataTable — erro, página fora do intervalo e PageQuery emitido", ()
 
     await user.click(screen.getByRole("button", { name: "Página anterior" }));
     expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 1 });
+  });
+});
+
+describe("DataTable — PageQuery sempre válido no contrato", () => {
+  const page: Page<RowItem> = {
+    rows: [{ id: "1", name: "Dipirona 500mg", balance: 42 }],
+    total: 35,
+    page: 1,
+    pageSize: 10,
+  };
+
+  it("colar 150 caracteres corta para 100, avisa em pt-BR e emite PageQuery válido", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        data={page}
+        query={baseQuery}
+        onQueryChange={onQueryChange}
+        searchPlaceholder="Buscar produto"
+      />,
+    );
+
+    const search = screen.getByRole("searchbox", { name: "Buscar produto" });
+    await user.click(search);
+    await user.paste("a".repeat(150));
+
+    expect(search).toHaveValue("a".repeat(100));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A busca aceita no máximo 100 caracteres. O texto colado tinha 150 e foi cortado.",
+    );
+    expect(search).toHaveAttribute("aria-invalid", "true");
+
+    await user.keyboard("{Enter}");
+    expect(onQueryChange).toHaveBeenCalledTimes(1);
+    const emitted = onQueryChange.mock.calls[0]?.[0] as PageQuery;
+    expect(pageQuerySchema.safeParse(emitted).success).toBe(true);
+    expect(emitted.q).toHaveLength(100);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("não emite PageQuery que falha no pageQuerySchema e mostra a mensagem inline", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    // Consumidor passou um q acima do limite (ex.: vindo da URL).
+    const invalidQuery = { ...baseQuery, q: "b".repeat(120) } as PageQuery;
+    render(
+      <DataTable
+        columns={columns}
+        data={page}
+        query={invalidQuery}
+        onQueryChange={onQueryChange}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(onQueryChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("A busca aceita no máximo 100 caracteres.");
   });
 });
