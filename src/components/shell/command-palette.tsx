@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { BadgeClasse } from "@/components/badge-classe";
 import { useTheme } from "@/components/providers";
 import { formatBRL, formatQuantity } from "@/lib/contracts";
-import { mockSearchProducts } from "@/lib/ui/mocks/products";
+import { callAction } from "@/lib/ui/api";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { ALL_NAV_ITEMS } from "@/lib/ui/navigation";
 import { isAnyModalOpen, useModalFocus } from "@/lib/ui/use-modal-focus";
@@ -75,7 +75,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   // Sem termo não há busca: a action exige q com 1+ caractere (searchProductsInput).
   const products = useQuery({
     queryKey: ["command-palette-products", searchTerm],
-    queryFn: async () => unwrapResult(await mockSearchProducts({ q: searchTerm, limit: 8 })),
+    queryFn: async () => unwrapResult(await callAction("products.search", { q: searchTerm, limit: 8 })),
     enabled: open && hasSearchTerm,
     placeholderData: keepPreviousData,
   });
