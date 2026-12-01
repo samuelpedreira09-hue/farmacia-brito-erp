@@ -37,9 +37,9 @@ Não há Docker na máquina → sem `supabase start`. As migrações reais rodam
 - FEFO: ordem `expires_on asc, created_at asc, lot_number asc`; ignora vencidos e saldo ≤ 0.
 - Erros do Postgres via SQLSTATE: P0001 regra, P0002 vencido, P0003 exige RT, P0004 saldo insuficiente, P0005 imutável → mapeados em `PG_ERROR_MAP`.
 
-## ADR-006 — Papéis e preço · 2026-12-01 · aceito (pendente confirmação do usuário)
+## ADR-006 — Papéis e preço · 2026-12-01 · aceito (confirmado pelo usuário em 01/12/2026)
 Enum `app_role`: admin (ADMIN/GERENTE), pharmacist (RT), clerk (BALCONISTA), stock_keeper (ESTOQUISTA). Venda/devolução: admin, RT, balconista. Entrada/ajuste/perda/inventário: admin, RT, estoquista. Preço (custo/venda/PMC): só admin. Papel/ativo: só admin. Auditoria: leitura só admin.
-Decisão conservadora a confirmar: antimicrobianos seguem a mesma regra de controlados para ajuste (só RT); admin NÃO finaliza dispensação (só RT).
+Confirmado pelo usuário: antimicrobianos seguem a mesma regra de controlados para ajuste (só RT); admin NÃO finaliza dispensação (só RT).
 
 ## ADR-007 — Contratos · 2026-12-01 · aceito
 `/src/lib/contracts`: enums, entities (Zod das linhas), api (input/output das actions + registro `ACTIONS`), result (`ActionResult<T>`, `Page<T>`, paginação), expiry (regra de faixas, igual ao SQL), format (BRL/data/fuso), database.types (provisório). Actions em `/src/server/actions/<grupo>.ts` com "use server", sempre retornando `ActionResult`.
@@ -74,3 +74,12 @@ Toda migração nova: aplicar também no projeto e rodar os advisors (security e
 
 ## ADR-013 — Tipos: curados como contrato, gerados para conferência · 2026-12-01 · aceito
 `supabase gen types` marca toda coluna de view como anulável e tipa o retorno de `register_entry` como Json. Os tipos curados (`database.types.ts`) seguem como contrato: são mais estritos e já são usados pelo T2. A cada migração, o Maestro gera os tipos pelo MCP e confere colunas, enums e funções contra os curados. Na conferência de 2026-12-01 não houve divergência.
+
+## ADR-014 — Operações atômicas da F2 · 2026-12-01 · aceito
+Migração `20261202000100_f2_operations.sql`, testada em PGlite (`tests/db/f2-operations.test.ts`) e aplicada no Supabase.
+- **Venda (`register_sale`)**: o T2 planeja o FEFO em TS e envia as alocações; o banco cria a venda, os itens e os movimentos numa transação. O preço SEMPRE vem de `products.sale_price`, nunca do cliente. Controlado e antimicrobiano são bloqueados no Balcão (P0003: "exige receita e dispensação"); esses produtos vão para o módulo Controlados (F3). GLP-1 por ora segue no balcão (pergunta aberta ao usuário).
+- **Inventário**: tabelas `inventory_counts` / `inventory_count_items`; `record_inventory_count` (recontagem substitui a anterior); `close_inventory` lança `inventory` = contado − saldo NO FECHAMENTO. Diferença em controlado ou antimicrobiano exige RT (trigger).
+- **NF-e (`confirm_nfe_import`)**: exige decisão para TODOS os itens; cria o fornecedor a partir de `parsed.emit` quando não existe e cria os produtos novos; lança cada lote via `register_entry` (custo do lote = vUnCom da nota) e marca `confirmed`. Não altera o custo do cadastro do produto (alteração de preço é só do admin). A chave de acesso duplicada é rejeitada pelo unique.
+- **Dashboard (`dashboard_summary`)**: uma chamada que devolve o JSON exato de `DashboardSummary`. O valor usa o custo do lote, ou o custo do produto quando o lote não tem.
+- **Lição (bug achado nos testes)**: `SELECT ... FOR UPDATE` passa pela política RLS de UPDATE. Para ler e validar o status, use SELECT simples; para travar, use `PERFORM ... FOR UPDATE` com `if not found`.
+Contratos: `src/lib/contracts/api-f2.ts` (`ACTIONS_F2`).

@@ -23,7 +23,7 @@ import type {
   StockMovement,
   Supplier,
 } from "./entities";
-import type { LotRow, MovementRow } from "./api";
+import type { DashboardSummary, LotRow, MovementRow } from "./api";
 import type {
   AppRole,
   ControlledList,
@@ -80,6 +80,30 @@ export interface Database {
       nfe_imports: Table<NfeImport, "supplier_id" | "total_amount" | "xml_storage_path" | "status" | "created_by" | "confirmed_by" | "confirmed_at">;
       nfe_import_items: Table<NfeImportItem, "supplier_code" | "ean" | "ncm" | "lot_number" | "manufactured_on" | "expires_on" | "anvisa_registry" | "pmc" | "matched_product_id">;
       audit_log: Table<AuditLog>;
+      inventory_counts: Table<
+        {
+          id: string;
+          description: string;
+          status: "open" | "closed" | "cancelled";
+          started_by: string;
+          started_at: string;
+          closed_by: string | null;
+          closed_at: string | null;
+        },
+        "status" | "started_by" | "started_at" | "closed_by" | "closed_at"
+      >;
+      inventory_count_items: Table<
+        {
+          id: string;
+          count_id: string;
+          lot_id: string;
+          product_id: string;
+          counted: number;
+          counted_by: string;
+          counted_at: string;
+        },
+        "counted_by" | "counted_at"
+      >;
     };
     Views: {
       lot_balances: { Row: LotBalance; Relationships: [] };
@@ -109,6 +133,24 @@ export interface Database {
       expiry_status: { Args: { p_expires_on: string; p_today?: string }; Returns: string };
       app_today: { Args: Record<string, never>; Returns: string };
       current_app_role: { Args: Record<string, never>; Returns: AppRole | null };
+      register_sale: {
+        Args: { p_lines: unknown };
+        Returns: { sale: Plain<Sale>; items: Plain<SaleItem>[]; movements: Plain<StockMovement>[] };
+      };
+      confirm_nfe_import: {
+        Args: { p_import_id: string; p_items: unknown };
+        Returns: {
+          import: Plain<NfeImport>;
+          entries: { lot: Plain<Lot>; movement: Plain<StockMovement>; lot_created: boolean }[];
+          created_product_ids: string[];
+        };
+      };
+      record_inventory_count: {
+        Args: { p_count_id: string; p_lot_id: string; p_counted: number };
+        Returns: Database["public"]["Tables"]["inventory_count_items"]["Row"];
+      };
+      close_inventory: { Args: { p_count_id: string }; Returns: StockMovement[] };
+      dashboard_summary: { Args: { p_today?: string }; Returns: Plain<DashboardSummary> };
     };
     Enums: {
       app_role: AppRole;
@@ -120,6 +162,7 @@ export interface Database {
       dispensation_status: DispensationStatus;
       sale_status: SaleStatus;
       nfe_import_status: NfeImportStatus;
+      inventory_status: "open" | "closed" | "cancelled";
     };
     CompositeTypes: Record<string, never>;
   };
