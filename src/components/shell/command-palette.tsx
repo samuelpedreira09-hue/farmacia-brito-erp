@@ -12,6 +12,7 @@ import { useTheme } from "@/components/providers";
 import { formatBRL, formatQuantity } from "@/lib/contracts";
 import { mockSearchProducts } from "@/lib/ui/mocks/products";
 import { ALL_NAV_ITEMS } from "@/lib/ui/navigation";
+import { useModalFocus } from "@/lib/ui/use-modal-focus";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -23,6 +24,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -47,11 +49,6 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         event.preventDefault();
         handleOpenChange(false);
         router.push("/estoque/entradas");
-        return;
-      }
-      if (event.key === "Escape" && open) {
-        event.preventDefault();
-        handleOpenChange(false);
       }
     };
 
@@ -59,14 +56,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  useEffect(() => {
-    if (open) {
-      const id = window.requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
-      return () => window.cancelAnimationFrame(id);
-    }
-  }, [open]);
+  // Diálogo modal: foco inicial no campo, Tab/Shift+Tab contidos, Esc fecha e devolve o foco.
+  useModalFocus({
+    open,
+    containerRef: dialogRef,
+    initialFocusRef: inputRef,
+    onClose: () => handleOpenChange(false),
+  });
 
   const { data: productHits = [], isFetching } = useQuery({
     queryKey: ["command-palette-products", query],
@@ -87,7 +83,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]"
+          ref={dialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="Paleta de comandos e busca global"
