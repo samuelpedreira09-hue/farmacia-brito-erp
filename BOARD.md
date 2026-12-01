@@ -3,11 +3,12 @@
 Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquivos permitidos | critério de aceite | depende de`
 
 ## Estado
-- Fase atual: **F1 CONCLUÍDA** (01/12/2026, merge 84196c4). Próxima: F2 — aguardando planejamento do Maestro e decisões do usuário.
+- Fase atual: **F2 (telas operacionais)**. F1 concluída (merge 84196c4). Contratos da F2 no main (commit 81b0992): `src/lib/contracts/api-f2.ts` + migração `20261202000100_f2_operations.sql` (ADR-014). Supabase real: ADR-012.
 - Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend — substitui o T3 FRONTEND (Antigravity), sem cota até ~08/12/2026 (fica parado no canvas) · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
 - Antes de começar: `git merge main` no seu worktree, depois `pnpm install`.
 - Comandos de verificação (todos devem passar na entrega): `pnpm typecheck` · `pnpm lint` · `pnpm test`.
-- Leitura obrigatória: AGENTS.md, DECISIONS.md (ADR-003 a 007), `/src/lib/contracts/*`, `supabase/migrations/*`.
+- Leitura obrigatória: AGENTS.md, DECISIONS.md (todos os ADRs, em especial 005, 009, 010, 011, 014 e 015), `/src/lib/contracts/*`, `supabase/migrations/*`.
+- Next 16: confira APIs em `node_modules/next/dist/docs/` antes de usar (ex.: `middleware` virou `proxy`).
 
 ## F0 — Fundação (Maestro)
 [F0-01] [T1] [done] Passo 0: orquestra, worktrees, regras (CLAUDE.md, AGENTS.md, GEMINI.md)
@@ -65,7 +66,81 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - critério de aceite: `tests/seed/seed.test.ts` que usa `createTestDb()` de `tests/db/harness.ts`, executa os 3 arquivos de seed em ordem e verifica: 15 manufacturers, 10 suppliers com CNPJ válido, 200 products com EAN válido e únicos, contagem por classificação exata, todo produto com ≥1 lote, nenhum saldo negativo, ao menos 1 lote em cada faixa de validade. `pnpm test` verde.
 - depende de: F1-T4-01
 
+## F2 — Maestro
+[F2-T1-01] [T1] [doing] Contratos F2 + migração de operações (ADR-014) — FEITO no main; falta: usuários de desenvolvimento e seed no Supabase real
+[F2-T1-02] [T1] [todo] Merge e revisão de cada entrega; conferência dos tipos gerados a cada migração (ADR-013)
+
+## F2 — T2 BACKEND (máx. 2 em doing; ordem: 01+02, depois 03, depois 04)
+[F2-T2-01] [T2] [todo] Autenticação e sessão
+- contexto: actions `auth.signIn` (supabase.auth.signInWithPassword; mensagem pt-BR "E-mail ou senha incorretos" sem revelar qual), `auth.signOut`, `auth.getSession` (SessionInfo; perfil inativo → null). Proteção de rotas com o arquivo `src/proxy.ts` do Next 16 (confira nome/assinatura em node_modules/next/dist/docs): renova a sessão (@supabase/ssr) e redireciona quem não tem sessão para `/login?next=<rota>`. Liberar `/login`, assets e `/_next`. Usuário logado em `/login` → `/`.
+- arquivos permitidos: src/server/**, src/proxy.ts, tests/server/**
+- critério de aceite: testes unitários do proxy (rota protegida sem sessão → redirect; /login liberado) e das actions com client mockado; typecheck/lint/test verdes.
+- depende de: F2-T1-01
+[F2-T2-02] [T2] [todo] Produtos, catálogo e dashboard
+- contexto: `products.list` (paginação no banco, ADR-010; junte product_stock + manufacturer; filtros do contrato; `below_min`), `products.get` (produto + stock + lotes com saldo em ordem FEFO via v_lot_rows), `products.create`, `products.update` (só envia campos presentes; preço por não-admin → o banco devolve P0003 → RT_REQUIRED com a mensagem do banco), `catalog.listManufacturers`, `catalog.listSuppliers` (ativos, ordem alfabética), `dashboard.getSummary` (rpc dashboard_summary, valida com o tipo do contrato; números vêm como numeric → converta para number).
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite para list (filtros, paginação, below_min), create (controlado sem lista → VALIDATION), update de preço por estoquista → RT_REQUIRED, dashboard (shape completo); typecheck/lint/test verdes.
+- depende de: F2-T1-01
+[F2-T2-03] [T2] [todo] Importação de NF-e (XML)
+- contexto: parser em `src/server/nfe/parse.ts` com fast-xml-parser (ADR-015): chave (infNFe@Id sem "NFe", 44 dígitos), ide (nNF, serie, dhEmi), emit (CNPJ, xNome, xFant, IE, fone, enderEmit → address {logradouro,numero,bairro,cidade,uf,cep}), det/prod (nItem, cProd, cEAN ou cEANTrib — "SEM GTIN" → null, xProd, NCM, qCom inteiro, vUnCom), med (cProdANVISA, vPMC), rastro (nLote, qLote, dFab, dVal). Um `det` com N `rastro` vira N itens (um por lote, quantidade = qLote). Sem rastro: lote/validade ficam vazios para a conferência preencher. Erros de XML → VALIDATION com mensagem pt-BR ("Arquivo não é uma NF-e válida", "NF-e sem itens"...). Actions: `nfe.upload` (parse → insere nfe_imports(draft, parsed com emit) + itens → sugestões: EAN exato em products, senão nome normalizado), `nfe.get`, `nfe.confirm` (rpc confirm_nfe_import), `nfe.cancel`, `nfe.list`. Duplicada (23505) → CONFLICT "Esta NF-e já foi importada".
+- arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fast-xml-parser)
+- critério de aceite: testes do parser com os XMLs de `tests/fixtures/nfe/` (F2-T4-01) cobrindo: 2 rastros no mesmo det, SEM GTIN, sem rastro, XML inválido; integração upload→confirm em PGlite; typecheck/lint/test verdes.
+- depende de: F2-T4-01
+[F2-T2-04] [T2] [todo] Vendas e inventário
+- contexto: `sales.register` (para cada item, planFefo; shortfall → INSUFFICIENT_STOCK com o nome do produto; depois rpc register_sale com as alocações), `sales.cancel` (só no mesmo dia em America/Bahia e só o vendedor ou admin: estorna cada movimento via register_movements com reverses_movement_id e marca a venda cancelled com cancel_reason), `inventory.start/get/recordCount/close` (get monta InventoryLine com o saldo atual de cada lote contado + lotes com saldo ainda não contados dos mesmos produtos).
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite: venda multi-lote, controlado bloqueado (RT_REQUIRED), venda acima do saldo, cancelamento (saldo volta), cancelamento em outro dia → BUSINESS_RULE; inventário com recontagem e fechamento; typecheck/lint/test verdes.
+- depende de: F2-T2-02
+[F2-T2-05] [T2] [todo] Reviews das entregas do T3B (F2-T3-*), como na F1. Direto ao T3B, com cópia ao Maestro.
+
+## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
+Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Query, chaves estáveis); enquanto a action do T2 não estiver no main, use mock tipado em src/lib/ui/mocks/ com a MESMA assinatura e troque quando sair. Toda tela: loading (skeleton), vazio útil, erro com "Tentar novamente", textos pt-BR, BRL/datas via `format.ts`, prints 1366x768 + 1920x1080 + tablet em docs/screens/<ID>/.
+[F2-T3-01] [T3B] [todo] Login e sessão no shell
+- contexto: `/login` (fora do grupo (app); RHF + zod `signInInput`; Enter envia; erro inline; após login vai para `next`), menu do usuário na topbar (nome, papel com APP_ROLE_LABEL, Sair), shell esconde itens que o papel não usa (ex.: Balcão para estoquista) — só UX; a segurança é do banco.
+- arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
+- critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
+- depende de: F2-T2-01
+[F2-T3-02] [T3B] [todo] Produtos, Lotes & Validade e Alertas
+- contexto: `/estoque/produtos` (DataTable com products.list; filtros por classificação/ativo/abaixo do mínimo; Drawer com products.get: dados, BadgeClasse, saldo, lotes FEFO com BadgeValidade; botão Novo/Editar → formulário RHF com createProductInput/updateProductInput; preços desabilitados para quem não é admin, com dica). `/estoque/lotes` (stock.listLots; filtro por faixa; ação "Baixar vencidos" com confirmação → stock.writeOffExpired, mostrando os controlados pulados por exigir RT; Drawer com extrato stock.listMovements e ação Estornar com motivo). `/alertas` (nova rota + item na sidebar: alerts.list agrupado por tipo, link para o produto/lote).
+- arquivos permitidos: os de F2-T3-01
+- critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
+- depende de: F2-T1-01
+[F2-T3-03] [T3B] [todo] Dashboard (Visão geral)
+- contexto: `/` com dashboard.getSummary: KPIs (KpiCard com contador animado: valor em estoque, vencendo 30/60/90, perdas do mês, rupturas), linha do tempo de vencimentos por semana (Recharts BarChart, 12 semanas, eixo dd/MM, tooltip BRL/unidades, cores dos tokens), "Ação hoje" (vencidos a retirar → /estoque/lotes?status=expired, abaixo do mínimo → /alertas, controlados pendentes → /controlados), top 10 parados (tabela compacta). Stagger só no 1º carregamento; refetch a cada 5 min.
+- arquivos permitidos: os de F2-T3-01
+- critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
+- depende de: F2-T1-01
+[F2-T3-04] [T3B] [todo] Entradas (manual e NF-e)
+- contexto: `/estoque/entradas` com duas abas (layoutId no indicador). Manual: ScannerInput com foco automático → products.getByEan → formulário lote/validade (dd/MM/yyyy com parseDateBR)/fabricação/quantidade/custo/fornecedor → stock.registerEntry; erro "validade diferente para o mesmo lote" exibido no campo. NF-e: upload do XML (arrastar ou escolher; lê o texto no navegador e envia em nfe.upload) → TELA DE CONFERÊNCIA (tabela dos itens: descrição da nota, sugestão com tipo de match, escolher outro produto via busca, ou "cadastrar novo" com mini-formulário; lote/validade editáveis e obrigatórios; destaque para itens sem sugestão) → Confirmar (nfe.confirm) só habilita com todos decididos; Cancelar rascunho; histórico (nfe.list). F4 abre a aba Manual.
+- arquivos permitidos: os de F2-T3-01
+- critério de aceite: testes dom da conferência (botão Confirmar bloqueado até decidir tudo; erro de validade); prints.
+- depende de: F2-T2-03 (manual já pode ir com stock.registerEntry)
+[F2-T3-05] [T3B] [todo] Balcão e Inventário
+- contexto: `/balcao`: ScannerInput sempre focado; cada leitura soma 1 ao item (ou adiciona); busca por nome via Ctrl+K/F2; carrinho com quantidade editável, preço do cadastro, total BRL; controlado/antimicrobiano → aviso bloqueante "Exige receita — encaminhe ao farmacêutico" (não entra no carrinho); Finalizar (F9) → sales.register; sucesso → toast + carrinho limpo + foco no scanner. `/estoque/inventario`: iniciar (descrição), bipar EAN → escolher o lote (lista FEFO) → digitar a contagem; lista com saldo do sistema × contado × diferença colorida; Fechar inventário com resumo das diferenças e confirmação; diferença em controlado avisa que exige RT.
+- arquivos permitidos: os de F2-T3-01
+- critério de aceite: testes dom: leitura dupla soma quantidade, bloqueio de controlado, F9 finaliza; inventário mostra diferença; prints.
+- depende de: F2-T2-04
+
+## F2 — T4 SUPORTE
+[F2-T4-01] [T4] [todo] Fixtures de NF-e (XML) para testes
+- contexto: criar 4 arquivos em `tests/fixtures/nfe/`, todos NF-e modelo 55, versão 4.00, com a estrutura `<nfeProc><NFe><infNFe Id="NFe{44 dígitos}" versao="4.00"><ide>…</ide><emit>…</emit><dest>…</dest><det nItem="1"><prod>…</prod><imposto/></det>…<total><ICMSTot><vNF>…</vNF></ICMSTot></total></infNFe></NFe></nfeProc>` (sem assinatura). Emitente: uma das distribuidoras de `supabase/seed/10_catalog.sql` (mesmo CNPJ, xNome, xFant, IE, enderEmit com xLgr, nro, xBairro, xMun, UF, CEP, fone). Destinatário: "FARMACIA BRITO LTDA", CNPJ 11222333000181, Feira de Santana-BA. Em cada `prod`: cProd, cEAN, cEANTrib, xProd (maiúsculas), NCM, CFOP 5405, uCom "UN", qCom com 4 casas ("10.0000"), vUnCom com 10 casas, vProd; e `<med><cProdANVISA>13 dígitos</cProdANVISA><vPMC>…</vPMC></med>` e `<rastro><nLote>…</nLote><qLote>…</qLote><dFab>AAAA-MM-DD</dFab><dVal>AAAA-MM-DD</dVal></rastro>`.
+  - `nfe-basica.xml`: 3 itens com EAN de produtos que EXISTEM no seed (copie EAN, nome e registro ANVISA de lá), 1 rastro cada.
+  - `nfe-dois-lotes.xml`: 1 item com 2 `<rastro>` (qLote 6 e 4, qCom 10).
+  - `nfe-sem-gtin.xml`: 2 itens com cEAN e cEANTrib = "SEM GTIN" e sem `<rastro>`.
+  - `nfe-invalida.xml`: XML bem-formado mas sem `<infNFe>`.
+  As chaves de acesso dos 3 válidos devem ser diferentes entre si (44 dígitos). Datas dVal no futuro (2027–2028); dhEmi = "2026-11-28T10:00:00-03:00".
+  Também `tests/fixtures/nfe/README.md` listando cada arquivo e o que ele cobre (pt-BR).
+- arquivos permitidos: tests/fixtures/nfe/**
+- critério de aceite: os 4 arquivos abrem como XML válido (teste `tests/fixtures/nfe/fixtures.test.ts` que só lê cada arquivo e verifica: os 3 válidos contêm `<infNFe` com Id de 44 dígitos e ao menos 1 `<det`; o inválido não contém `<infNFe`; os EAN do nfe-basica existem em 10_catalog.sql). `pnpm test` verde.
+- depende de: —
+[F2-T4-02] [T4] [todo] README.md em pt-BR
+- contexto: reescrever `README.md` da raiz com: o que é o sistema (1 parágrafo); stack (lista da AGENTS.md); como rodar (pnpm install, copiar .env.example → .env.local, pnpm dev, http://localhost:3000); scripts (`pnpm typecheck`, `lint`, `test`, `test:e2e`, `db:test`); estrutura de pastas (src/app, src/components, src/server, src/lib/contracts, supabase/migrations, supabase/seed, tests/*) com 1 linha cada; banco (Supabase; migrações testadas em PGlite; nunca commitar chaves); time de agentes (T1–T4, worktrees) e onde ficam BOARD.md e DECISIONS.md. Sem inventar comandos: use só os do package.json.
+- arquivos permitidos: README.md
+- critério de aceite: README renderiza sem erros de markdown; todos os comandos citados existem no package.json.
+- depende de: —
+
 ## Perguntas abertas ao usuário
 - ~~Criar o projeto Supabase~~ FEITO (ADR-012)
-- ADR-006: antimicrobiano segue regra de controlado para ajuste? Admin pode finalizar dispensação?
+- ~~ADR-006~~ CONFIRMADO pelo usuário (01/12/2026)
 - Recarregar créditos do OpenCode para usar DeepSeek V4 Pro no T4?
+- GLP-1 (Ozempic, Mounjaro…): desde 2025 a ANVISA exige retenção de receita. Bloqueamos no Balcão e mandamos para o fluxo de receita (F3), como antimicrobiano? Hoje segue vendável (ADR-014).
