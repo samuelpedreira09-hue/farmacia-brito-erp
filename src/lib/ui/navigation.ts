@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  Bell,
   CalendarClock,
   ClipboardCheck,
   LayoutDashboard,
@@ -37,6 +38,14 @@ export const NAV_ENTRIES: NavEntry[] = [
       title: "Visão geral",
       href: "/",
       icon: LayoutDashboard,
+    },
+  },
+  {
+    kind: "item",
+    item: {
+      title: "Alertas",
+      href: "/alertas",
+      icon: Bell,
     },
   },
   {
