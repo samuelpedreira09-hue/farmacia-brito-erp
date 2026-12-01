@@ -15,3 +15,7 @@ supabase/.branches/
 .maestri/
 next-env.d.ts
 *.tsbuildinfo
+.pnp
+.pnp.*
+*.pem
+/build

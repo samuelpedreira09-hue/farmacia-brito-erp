@@ -20,3 +20,26 @@ O Maestri roda em Windows 11 (o briefing citava macOS). Main em `C:\ESTOQUE FARM
 
 ## ADR-002 — Modelo do T4 · 2026-12-01 · aceito
 OpenCode com DeepSeek. Desejado: `opencode/deepseek-v4-pro`, mas a conta OpenCode está sem créditos (2026-12-01); usando `opencode/deepseek-v4.1-flash-free` até o usuário recarregar. Por isso o T4 recebe só tarefas pequenas e 100% especificadas.
+
+## ADR-003 — pnpm + versões da stack · 2026-12-01 · aceito
+Gerenciador: pnpm 12. Next 16.4 (App Router, Turbopack), React 19.3, TS 5.9 strict, Tailwind 4.3, shadcn 4 (estilo base-nova, sobre @base-ui/react), motion 14, TanStack Query 5 / Table 9, RHF 7 + @hookform/resolvers, Zod 4, Recharts 3, lucide-react, @supabase/ssr + supabase-js. Testes: Vitest 5 (projetos `node` e `dom`), Testing Library, Playwright 1.65. Infra de teste: @electric-sql/pglite. Utilitário: server-only.
+Pré-aprovadas para o T3: `cmdk` (paleta Ctrl+K) e `sonner` (toasts), se o componente shadcn exigir. Qualquer outra: pedir ao Maestro.
+Somente o agente da tarefa altera package.json/pnpm-lock.yaml na sua branch, e apenas com dependência aprovada.
+
+## ADR-004 — Sem Docker: migrações testadas em PGlite · 2026-12-01 · aceito
+Não há Docker na máquina → sem `supabase start`. As migrações reais rodam em Postgres embutido (PGlite) com stub mínimo do Supabase (`tests/db/harness.ts`: schema auth, auth.uid() via `request.jwt.claim.sub`, roles anon/authenticated). Cobre triggers, RLS e funções. Projeto Supabase na nuvem: criar quando o usuário aprovar; aí `database.types.ts` passa a ser gerado.
+
+## ADR-005 — Regras de estoque no banco + FEFO no serviço · 2026-12-01 · aceito
+- Saldo = soma de `stock_movements` (views `lot_balances`, `product_stock`). Movimentos imutáveis (trigger); correção só por estorno (`reverses_movement_id`, quantidade oposta, 1 estorno por movimento, não se estorna estorno).
+- Trigger `stock_movements_guard` (última linha de defesa): lock do lote (`FOR UPDATE`), saldo nunca negativo, lote vencido bloqueado para venda, ajuste/perda/vencimento/inventário de controlado ou antimicrobiano só por RT, user_id = auth.uid().
+- "Vence hoje" = 0 dias = CRÍTICO e ainda vendável; vencido = `expires_on < hoje (America/Bahia)`.
+- T2 calcula o plano FEFO em TypeScript puro (testável) e grava tudo de uma vez com `rpc('register_movements', {p_movements})` (atômico).
+- FEFO: ordem `expires_on asc, created_at asc, lot_number asc`; ignora vencidos e saldo ≤ 0.
+- Erros do Postgres via SQLSTATE: P0001 regra, P0002 vencido, P0003 exige RT, P0004 saldo insuficiente, P0005 imutável → mapeados em `PG_ERROR_MAP`.
+
+## ADR-006 — Papéis e preço · 2026-12-01 · aceito (pendente confirmação do usuário)
+Enum `app_role`: admin (ADMIN/GERENTE), pharmacist (RT), clerk (BALCONISTA), stock_keeper (ESTOQUISTA). Venda/devolução: admin, RT, balconista. Entrada/ajuste/perda/inventário: admin, RT, estoquista. Preço (custo/venda/PMC): só admin. Papel/ativo: só admin. Auditoria: leitura só admin.
+Decisão conservadora a confirmar: antimicrobianos seguem a mesma regra de controlados para ajuste (só RT); admin NÃO finaliza dispensação (só RT).
+
+## ADR-007 — Contratos · 2026-12-01 · aceito
+`/src/lib/contracts`: enums, entities (Zod das linhas), api (input/output das actions + registro `ACTIONS`), result (`ActionResult<T>`, `Page<T>`, paginação), expiry (regra de faixas, igual ao SQL), format (BRL/data/fuso), database.types (provisório). Actions em `/src/server/actions/<grupo>.ts` com "use server", sempre retornando `ActionResult`.

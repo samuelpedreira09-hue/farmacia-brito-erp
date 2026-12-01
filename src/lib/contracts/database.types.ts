@@ -1,0 +1,102 @@
+/**
+ * Tipo `Database` para o client Supabase tipado.
+ * PROVISÓRIO: derivado dos schemas Zod enquanto não há projeto Supabase/Docker.
+ * Quando o projeto existir, o Maestro substitui por `supabase gen types typescript` (mesmo nome de export).
+ * Dono: Maestro.
+ */
+import type {
+  AuditLog,
+  Dispensation,
+  DispensationItem,
+  Lot,
+  LotBalance,
+  Manufacturer,
+  NfeImport,
+  NfeImportItem,
+  Prescription,
+  Product,
+  ProductStock,
+  Profile,
+  Sale,
+  SaleItem,
+  Settings,
+  StockMovement,
+  Supplier,
+} from "./entities";
+import type {
+  AppRole,
+  ControlledList,
+  DispensationStatus,
+  MovementType,
+  NfeImportStatus,
+  PrescriberCouncil,
+  PrescriptionKind,
+  ProductClass,
+  SaleStatus,
+} from "./enums";
+
+type Generated = "id" | "created_at" | "updated_at";
+type Table<Row, Defaults extends keyof Row = never> = {
+  Row: Row;
+  Insert: Omit<Row, Extract<keyof Row, Generated> | Defaults> &
+    Partial<Pick<Row, Extract<keyof Row, Generated> | Defaults>>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: Table<Profile, "active" | "role" | "crf_number" | "crf_uf">;
+      settings: Table<Settings, "expiry_critical_days" | "expiry_warning_days" | "pharmacy_name" | "pharmacy_cnpj" | "afe_number" | "timezone">;
+      manufacturers: Table<Manufacturer, "cnpj">;
+      suppliers: Table<Supplier, "trade_name" | "state_registration" | "phone" | "email" | "address" | "active">;
+      products: Table<
+        Product,
+        | "ean" | "active_ingredient" | "manufacturer_id" | "presentation" | "anvisa_registry" | "ncm"
+        | "classification" | "controlled_list" | "cost_price" | "sale_price" | "pmc" | "min_stock"
+        | "location_aisle" | "location_shelf" | "active"
+      >;
+      lots: Table<Lot, "manufactured_on" | "supplier_id" | "nfe_import_id" | "invoice_number" | "unit_cost" | "created_by">;
+      stock_movements: Table<
+        StockMovement,
+        | "user_id" | "occurred_at" | "sale_id" | "dispensation_id" | "nfe_import_id"
+        | "inventory_count_id" | "transfer_group" | "reverses_movement_id"
+      >;
+      sales: Table<Sale, "status" | "total_amount" | "sold_by" | "completed_at" | "cancelled_at" | "cancel_reason">;
+      sale_items: Table<SaleItem>;
+      prescriptions: Table<
+        Prescription,
+        | "patient_document" | "patient_birth_date" | "patient_sex" | "buyer_name" | "buyer_document"
+        | "notification_number" | "is_electronic" | "sncr_reference" | "storage_path" | "created_by"
+      >;
+      dispensations: Table<Dispensation, "sale_id" | "status" | "created_by" | "finalized_by" | "finalized_at" | "sngpc_exported_at">;
+      dispensation_items: Table<DispensationItem>;
+      nfe_imports: Table<NfeImport, "supplier_id" | "total_amount" | "xml_storage_path" | "status" | "created_by" | "confirmed_by" | "confirmed_at">;
+      nfe_import_items: Table<NfeImportItem, "supplier_code" | "ean" | "ncm" | "lot_number" | "manufactured_on" | "expires_on" | "anvisa_registry" | "pmc" | "matched_product_id">;
+      audit_log: Table<AuditLog>;
+    };
+    Views: {
+      lot_balances: { Row: LotBalance; Relationships: [] };
+      product_stock: { Row: ProductStock; Relationships: [] };
+    };
+    Functions: {
+      register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
+      expiry_status: { Args: { p_expires_on: string; p_today?: string }; Returns: string };
+      app_today: { Args: Record<string, never>; Returns: string };
+      current_app_role: { Args: Record<string, never>; Returns: AppRole | null };
+    };
+    Enums: {
+      app_role: AppRole;
+      product_class: ProductClass;
+      controlled_list: ControlledList;
+      movement_type: MovementType;
+      prescriber_council: PrescriberCouncil;
+      prescription_kind: PrescriptionKind;
+      dispensation_status: DispensationStatus;
+      sale_status: SaleStatus;
+      nfe_import_status: NfeImportStatus;
+    };
+    CompositeTypes: Record<string, never>;
+  };
+}

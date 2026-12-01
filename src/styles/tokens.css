@@ -1,0 +1,168 @@
+/*
+ * Farmácia Brito ERP — design tokens (fonte única).
+ * Para aplicar a marca da Farmácia Brito, troque só os valores de --brand-h / --brand-c
+ * (matiz e croma da cor principal) e --neutral-h (matiz dos neutros). Todo o resto deriva daqui.
+ * Dono: Maestro (F0). Evolução: T3 FRONTEND, sempre mantendo os nomes dos tokens.
+ */
+
+:root {
+  /* ---------- marca ---------- */
+  --brand-h: 178;          /* teal / verde-saúde */
+  --brand-c: 0.105;
+  --neutral-h: 75;         /* neutros quentes */
+  --neutral-c: 0.008;
+
+  /* ---------- tipografia ---------- */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-base: 0.875rem;  /* balcão: densidade alta, leitura confortável */
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-kpi: 1.875rem;
+
+  /* ---------- espaçamento (escala 4px) ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --touch-target: 2.75rem;  /* 44px no tablet */
+
+  /* densidade de tabela */
+  --row-h-comfortable: 2.75rem;
+  --row-h-compact: 2rem;
+
+  /* ---------- raio ---------- */
+  --radius: 0.5rem;
+
+  /* ---------- sombra (quente, discreta) ---------- */
+  --shadow-sm: 0 1px 2px oklch(0.3 0.02 var(--neutral-h) / 0.06);
+  --shadow-md: 0 2px 8px oklch(0.3 0.02 var(--neutral-h) / 0.08), 0 1px 2px oklch(0.3 0.02 var(--neutral-h) / 0.06);
+  --shadow-lg: 0 12px 32px oklch(0.3 0.02 var(--neutral-h) / 0.14);
+
+  /* ---------- movimento ---------- */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---------- superfícies (tema claro) ---------- */
+  --background: oklch(0.985 0.004 var(--neutral-h));
+  --foreground: oklch(0.22 0.012 var(--neutral-h));
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.52 var(--brand-c) var(--brand-h));
+  --primary-foreground: oklch(0.985 0.01 var(--brand-h));
+  --secondary: oklch(0.955 0.012 var(--brand-h));
+  --secondary-foreground: oklch(0.32 0.06 var(--brand-h));
+  --muted: oklch(0.955 var(--neutral-c) var(--neutral-h));
+  --muted-foreground: oklch(0.49 0.012 var(--neutral-h));
+  --accent: oklch(0.94 0.025 var(--brand-h));
+  --accent-foreground: oklch(0.3 0.06 var(--brand-h));
+  --destructive: oklch(0.56 0.2 27);
+  --border: oklch(0.905 0.008 var(--neutral-h));
+  --input: oklch(0.88 0.01 var(--neutral-h));
+  --ring: oklch(0.6 var(--brand-c) var(--brand-h));
+
+  --sidebar: oklch(0.965 0.006 var(--neutral-h));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.925 0.02 var(--brand-h));
+  --sidebar-accent-foreground: oklch(0.28 0.06 var(--brand-h));
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: oklch(0.52 var(--brand-c) var(--brand-h));
+  --chart-2: oklch(0.62 0.12 250);
+  --chart-3: oklch(0.7 0.13 75);
+  --chart-4: oklch(0.58 0.14 320);
+  --chart-5: oklch(0.55 0.02 var(--neutral-h));
+
+  /* ---------- validade (linguagem visual do sistema) ----------
+   * Sempre usar cor + ícone + texto. fg = texto/ícone, bg = fundo do badge, border = contorno.
+   */
+  --expiry-expired-fg: oklch(0.48 0.19 27);
+  --expiry-expired-bg: oklch(0.95 0.035 27);
+  --expiry-expired-border: oklch(0.82 0.09 27);
+  --expiry-critical-fg: oklch(0.5 0.15 50);
+  --expiry-critical-bg: oklch(0.955 0.04 60);
+  --expiry-critical-border: oklch(0.83 0.1 55);
+  --expiry-warning-fg: oklch(0.47 0.1 85);
+  --expiry-warning-bg: oklch(0.965 0.06 95);
+  --expiry-warning-border: oklch(0.86 0.11 92);
+  --expiry-ok-fg: oklch(0.45 0.11 150);
+  --expiry-ok-bg: oklch(0.955 0.035 150);
+  --expiry-ok-border: oklch(0.83 0.08 150);
+
+  /* ---------- classificação regulatória (badges fixos) ---------- */
+  --class-red-label-fg: oklch(0.5 0.19 22);        /* tarja vermelha */
+  --class-red-label-bg: oklch(0.955 0.03 22);
+  --class-controlled-fg: oklch(0.98 0 0);          /* controlado 344/98 (tarja preta) */
+  --class-controlled-bg: oklch(0.25 0.01 var(--neutral-h));
+  --class-antimicrobial-fg: oklch(0.45 0.13 300);
+  --class-antimicrobial-bg: oklch(0.955 0.03 300);
+  --class-glp1-fg: oklch(0.45 0.12 250);
+  --class-glp1-bg: oklch(0.955 0.03 250);
+}
+
+/* ---------- tema escuro ---------- */
+.dark {
+  --background: oklch(0.17 0.008 var(--neutral-h));
+  --foreground: oklch(0.95 0.006 var(--neutral-h));
+  --card: oklch(0.205 0.008 var(--neutral-h));
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.22 0.008 var(--neutral-h));
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.72 var(--brand-c) var(--brand-h));
+  --primary-foreground: oklch(0.18 0.03 var(--brand-h));
+  --secondary: oklch(0.27 0.025 var(--brand-h));
+  --secondary-foreground: oklch(0.92 0.03 var(--brand-h));
+  --muted: oklch(0.25 0.008 var(--neutral-h));
+  --muted-foreground: oklch(0.7 0.01 var(--neutral-h));
+  --accent: oklch(0.29 0.03 var(--brand-h));
+  --accent-foreground: oklch(0.93 0.03 var(--brand-h));
+  --destructive: oklch(0.68 0.18 25);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.65 var(--brand-c) var(--brand-h));
+
+  --sidebar: oklch(0.19 0.008 var(--neutral-h));
+  --sidebar-accent: oklch(0.28 0.03 var(--brand-h));
+  --sidebar-accent-foreground: oklch(0.93 0.03 var(--brand-h));
+  --sidebar-border: var(--border);
+
+  --chart-1: oklch(0.72 var(--brand-c) var(--brand-h));
+  --chart-2: oklch(0.72 0.12 250);
+  --chart-3: oklch(0.8 0.12 80);
+  --chart-4: oklch(0.72 0.13 320);
+  --chart-5: oklch(0.65 0.02 var(--neutral-h));
+
+  --expiry-expired-fg: oklch(0.78 0.14 25);
+  --expiry-expired-bg: oklch(0.3 0.08 25);
+  --expiry-expired-border: oklch(0.45 0.12 25);
+  --expiry-critical-fg: oklch(0.82 0.13 55);
+  --expiry-critical-bg: oklch(0.31 0.07 50);
+  --expiry-critical-border: oklch(0.46 0.1 50);
+  --expiry-warning-fg: oklch(0.88 0.12 92);
+  --expiry-warning-bg: oklch(0.32 0.06 90);
+  --expiry-warning-border: oklch(0.48 0.09 90);
+  --expiry-ok-fg: oklch(0.8 0.12 150);
+  --expiry-ok-bg: oklch(0.29 0.05 150);
+  --expiry-ok-border: oklch(0.43 0.08 150);
+
+  --class-red-label-fg: oklch(0.8 0.13 22);
+  --class-red-label-bg: oklch(0.3 0.07 22);
+  --class-controlled-fg: oklch(0.15 0 0);
+  --class-controlled-bg: oklch(0.9 0.005 var(--neutral-h));
+  --class-antimicrobial-fg: oklch(0.82 0.1 300);
+  --class-antimicrobial-bg: oklch(0.3 0.06 300);
+  --class-glp1-fg: oklch(0.82 0.1 250);
+  --class-glp1-bg: oklch(0.3 0.06 250);
+}
