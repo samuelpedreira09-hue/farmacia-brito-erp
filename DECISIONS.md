@@ -83,3 +83,8 @@ Migração `20261202000100_f2_operations.sql`, testada em PGlite (`tests/db/f2-o
 - **Dashboard (`dashboard_summary`)**: uma chamada que devolve o JSON exato de `DashboardSummary`. O valor usa o custo do lote, ou o custo do produto quando o lote não tem.
 - **Lição (bug achado nos testes)**: `SELECT ... FOR UPDATE` passa pela política RLS de UPDATE. Para ler e validar o status, use SELECT simples; para travar, use `PERFORM ... FOR UPDATE` com `if not found`.
 Contratos: `src/lib/contracts/api-f2.ts` (`ACTIONS_F2`).
+
+## ADR-015 — Dependências aprovadas para a F2 · 2026-12-01 · aceito
+- T2: `fast-xml-parser` (parse da NF-e 4.00; sem dependências nativas). Configure `ignoreAttributes: false` e `parseTagValue: false`, para que números e EAN permaneçam string e não percam zeros à esquerda.
+- T3B: componentes do shadcn via `pnpm dlx shadcn add <componente>` (select, dialog, tabs, form, popover, calendar, sheet etc.). Se o shadcn pedir um pacote novo além de @base-ui/react, cmdk e sonner, pergunte antes.
+- `recharts`, `react-hook-form`, `@hookform/resolvers` e `motion` já estão instalados.
