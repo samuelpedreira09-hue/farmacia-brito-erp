@@ -113,7 +113,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
 - depende de: F2-T2-01
-[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (parcial: camada de dados callAction + mocks no e0b631f; telas pendentes — T3B sem cota)
+[F2-T3-02] [T3B] [doing] Produtos, Lotes & Validade e Alertas (review 1 em 10330cb: parser de número BRL/inteiro, prévia da baixa no escopo completo, Drawer do lote desatualizado; prints aguardam credenciais)
 - contexto: `/estoque/produtos` (DataTable com products.list; filtros por classificação/ativo/abaixo do mínimo; Drawer com products.get: dados, BadgeClasse, saldo, lotes FEFO com BadgeValidade; botão Novo/Editar → formulário RHF com createProductInput/updateProductInput; preços desabilitados para quem não é admin, com dica). `/estoque/lotes` (stock.listLots; filtro por faixa; ação "Baixar vencidos" com confirmação → stock.writeOffExpired, mostrando os controlados pulados por exigir RT; Drawer com extrato stock.listMovements e ação Estornar com motivo). `/alertas` (nova rota + item na sidebar: alerts.list agrupado por tipo, link para o produto/lote).
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
