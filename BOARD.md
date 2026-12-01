@@ -154,8 +154,8 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 
 ## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
 [F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
-[F3-T1-02] [T1] [todo] SNGPC: layout XML da ANVISA + migração de exportação; Relatórios; Usuários/permissões; Auditoria (contratos antes de delegar)
-[F3-T2-01] [T2] [todo] Actions de dispensação
+[F3-T1-02] [T1] [doing] SNGPC: layout XML da ANVISA + migração de exportação; Relatórios; Usuários/permissões; Auditoria (contratos antes de delegar)
+[F3-T2-01] [T2] [doing] Actions de dispensação
 - contexto: `dispensation.create` (valida com createDispensationInput; para cada item, planeja FEFO só com lotes não vencidos e com saldo, igual à venda; shortfall → INSUFFICIENT_STOCK; chama rpc create_dispensation com as alocações), `dispensation.finalize` (rpc finalize_dispensation; P0003 → RT_REQUIRED), `dispensation.cancel`, `dispensation.list` (DispensationRow, paginação no banco; pendentes primeiro; junte profiles, prescriptions e dispensation_items/lots/products). Mensagens do banco repassadas (ADR-010).
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite: fluxo completo balconista → RT, lista B sem CPF → BUSINESS_RULE, finalizar por balconista → RT_REQUIRED, receita vencida, GLP-1 com receita comum; typecheck/lint/test verdes.
