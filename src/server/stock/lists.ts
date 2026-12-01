@@ -17,6 +17,7 @@ function omitViewColumns<T extends { search_text?: string; product_active?: bool
 export async function listLotRows(db: DbClient, input: ListLotsInput): Promise<Page<LotRow>> {
   const query = db.from("v_lot_rows").select("*", { count: "exact" });
   if (input.product_id) query.eq("product_id", input.product_id);
+  if (input.lot_id) query.eq("lot_id", input.lot_id);
   if (input.only_with_balance) query.gt("balance", 0);
   if (input.expiry_status?.length) query.in("expiry_status", input.expiry_status);
   if (input.q) {
