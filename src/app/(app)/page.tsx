@@ -1,13 +1,5 @@
-import { LayoutDashboard } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { DashboardView } from "@/components/dashboard/dashboard-view";
 
 export default function HomePage() {
-  return (
-    <PlaceholderPage
-      title="Visão geral"
-      description="Indicadores de estoque, validade por semana e ações prioritárias do dia."
-      icon={LayoutDashboard}
-      phaseLabel="Shell F1 pronto · Dashboard na F2"
-    />
-  );
+  return <DashboardView />;
 }
