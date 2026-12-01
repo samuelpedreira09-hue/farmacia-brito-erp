@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { AnimatePresence, m } from "motion/react";
-import { ArrowRight, Layers, Moon, Pill, Search, Sun } from "lucide-react";
+import { AlertTriangle, ArrowRight, Layers, Loader2, Moon, Pill, RotateCw, Search, Sun } from "lucide-react";
 import { toast } from "sonner";
 import { BadgeClasse } from "@/components/badge-classe";
 import { useTheme } from "@/components/providers";
 import { formatBRL, formatQuantity } from "@/lib/contracts";
 import { mockSearchProducts } from "@/lib/ui/mocks/products";
+import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { ALL_NAV_ITEMS } from "@/lib/ui/navigation";
 import { useModalFocus } from "@/lib/ui/use-modal-focus";
 
@@ -64,14 +65,29 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     onClose: () => handleOpenChange(false),
   });
 
-  const { data: productHits = [], isFetching } = useQuery({
-    queryKey: ["command-palette-products", query],
-    queryFn: async () => {
-      const res = await mockSearchProducts(query, 8);
-      if (!res.ok) return [];
-      return res.data;
-    },
-    enabled: open,
+  const searchTerm = query.trim();
+  const hasSearchTerm = searchTerm.length > 0;
+
+  // Sem termo não há busca: a action exige q com 1+ caractere (searchProductsInput).
+  const products = useQuery({
+    queryKey: ["command-palette-products", searchTerm],
+    queryFn: async () => unwrapResult(await mockSearchProducts(searchTerm, 8)),
+    enabled: open && hasSearchTerm,
+    placeholderData: keepPreviousData,
+  });
+  const productHits = hasSearchTerm ? (products.data ?? []) : [];
+  const productsLoading = hasSearchTerm && products.isFetching;
+  const productsError = hasSearchTerm && products.isError && !products.isFetching;
+  const productsEmpty =
+    hasSearchTerm && products.isSuccess && !products.isPlaceholderData && productHits.length === 0;
+
+  const navItems = [
+    ...ALL_NAV_ITEMS,
+    { title: "Componentes UI (Vitrine)", href: "/dev/componentes", icon: Layers },
+  ].filter((item) => {
+    if (!hasSearchTerm) return true;
+    const q = searchTerm.toLowerCase();
+    return item.title.toLowerCase().includes(q) || item.href.toLowerCase().includes(q);
   });
 
   const navigateTo = (href: string) => {
@@ -123,15 +139,62 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               </div>
 
               <Command.List className="max-h-[60vh] overflow-y-auto p-2">
-                <Command.Empty className="py-8 text-center text-sm text-muted-foreground">
-                  {isFetching ? "Buscando..." : "Nenhum resultado encontrado."}
-                </Command.Empty>
-
-                {productHits.length > 0 && (
+                {hasSearchTerm && (
                   <Command.Group
                     heading="Produtos (mock)"
                     className="px-1 py-1.5 text-xs font-semibold text-muted-foreground"
                   >
+                    <div aria-live="polite" className="sr-only">
+                      {productsLoading
+                        ? "Buscando produtos"
+                        : productsError
+                          ? "Erro ao buscar produtos"
+                          : productsEmpty
+                            ? "Nenhum produto encontrado"
+                            : `${productHits.length} produtos encontrados`}
+                    </div>
+                    {productsLoading && productHits.length === 0 && (
+                      <Command.Loading>
+                        <p
+                          data-slot="palette-products-loading"
+                          className="flex items-center gap-2 px-2.5 py-2 text-sm font-normal text-muted-foreground"
+                        >
+                          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          Buscando produtos...
+                        </p>
+                      </Command.Loading>
+                    )}
+                    {productsError && (
+                      <>
+                        <p
+                          role="alert"
+                          data-slot="palette-products-error"
+                          className="flex items-start gap-2 px-2.5 py-2 text-sm font-normal text-destructive"
+                        >
+                          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                          {errorMessage(
+                            products.error,
+                            "Não foi possível buscar produtos. Verifique a conexão e tente novamente.",
+                          )}
+                        </p>
+                        <Command.Item
+                          value="product-search-retry"
+                          onSelect={() => void products.refetch()}
+                          className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
+                        >
+                          <RotateCw className="size-4 text-muted-foreground" aria-hidden="true" />
+                          Tentar novamente a busca de produtos
+                        </Command.Item>
+                      </>
+                    )}
+                    {productsEmpty && (
+                      <p
+                        data-slot="palette-products-empty"
+                        className="px-2.5 py-2 text-sm font-normal text-muted-foreground"
+                      >
+                        Nenhum produto encontrado para “{searchTerm}”. Confira o nome, o princípio ativo ou o EAN completo.
+                      </p>
+                    )}
                     {productHits.map((hit) => (
                       <Command.Item
                         key={hit.id}
@@ -170,23 +233,12 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   heading="Telas do sistema"
                   className="mt-1 px-1 py-1.5 text-xs font-semibold text-muted-foreground"
                 >
-                  {[
-                    ...ALL_NAV_ITEMS,
-                    {
-                      title: "Componentes UI (Vitrine)",
-                      href: "/dev/componentes",
-                      icon: Layers,
-                    },
-                  ]
-                    .filter((item) => {
-                      if (!query.trim()) return true;
-                      const q = query.toLowerCase().trim();
-                      return (
-                        item.title.toLowerCase().includes(q) ||
-                        item.href.toLowerCase().includes(q)
-                      );
-                    })
-                    .map((item) => {
+                  {navItems.length === 0 && (
+                    <p className="px-2.5 py-2 text-sm font-normal text-muted-foreground">
+                      Nenhuma tela corresponde à busca.
+                    </p>
+                  )}
+                  {navItems.map((item) => {
                       const Icon = item.icon;
                       return (
                         <Command.Item
