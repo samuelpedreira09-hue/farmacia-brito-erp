@@ -1,12 +1,10 @@
-import { Pill } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { ProductsView } from "@/components/products/products-view";
 
 export default function ProdutosPage() {
   return (
-    <PlaceholderPage
-      title="Produtos"
-      description="Catálogo de medicamentos, EAN/GTIN, DCB, classificação regulatória e preços."
-      icon={Pill}
-    />
+    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse rounded-xl bg-muted" aria-label="Carregando produtos" />}>
+      <ProductsView />
+    </Suspense>
   );
 }
