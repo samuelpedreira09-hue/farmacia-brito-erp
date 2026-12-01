@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Menu, Moon, PackagePlus, Search, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers";
 import { Button } from "@/components/ui/button";
+import { UserMenu } from "@/components/shell/user-menu";
 
 interface TopbarProps {
   onOpenMobileMenu: () => void;
@@ -72,13 +73,7 @@ export function Topbar({ onOpenMobileMenu, onOpenCommandPalette }: TopbarProps) 
           )}
         </Button>
 
-        <div
-          className="hidden md:flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs"
-          title="Perfil ativo (mock)"
-        >
-          <span className="size-2 rounded-full bg-expiry-ok" aria-hidden="true" />
-          <span className="font-medium text-foreground">Balcão · RT</span>
-        </div>
+        <UserMenu />
       </div>
     </header>
   );

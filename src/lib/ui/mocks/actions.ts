@@ -15,6 +15,7 @@ import {
   listProductsInput,
   ok,
   reverseMovementInput,
+  signInInput,
   updateProductInput,
   writeOffExpiredInput,
   type ActionResult,
@@ -35,6 +36,7 @@ import {
   type ProductMutationOutput,
   type ProductRow,
   type ProductStock,
+  type SessionInfo,
   type StockMovement,
   type WriteOffExpiredOutput,
 } from "@/lib/contracts";
@@ -73,12 +75,12 @@ const MOCK_LATENCY_MS = 180;
 const delay = () =>
   process.env.NODE_ENV === "test" ? Promise.resolve() : new Promise((r) => setTimeout(r, MOCK_LATENCY_MS));
 
-function validation(error: z.ZodError): ActionResult<never> {
+function validation(error: z.ZodError, message = "Confira os dados informados."): ActionResult<never> {
   const fields: Record<string, string[]> = {};
   for (const issue of error.issues) {
     if (issue.path.length) (fields[issue.path.join(".")] ??= []).push(issue.message);
   }
-  return fail("VALIDATION", "Confira os dados informados.", fields);
+  return fail("VALIDATION", message, fields);
 }
 
 function normalize(value: string): string {
@@ -198,9 +200,14 @@ function matchesQuery(q: string | undefined, fields: (string | null)[], ean: str
 // ---------------------------------------------------------------------------
 // auth.getSession (mock)
 // ---------------------------------------------------------------------------
-export async function mockGetSession(): Promise<ActionResult<GetSessionOutput>> {
+/** Senha única das contas de demonstração (mock). Contas: admin|pharmacist|clerk|stock_keeper@farmaciabrito.dev */
+export const MOCK_PASSWORD = "farmacia123";
+// Mock começa logado: sem proxy no modo mock, as telas abrem direto (vitrine, prints).
+let mockSignedIn = true;
+
+function mockSession(): SessionInfo {
   const user = ROLE_USER[mockRole];
-  return ok({
+  return {
     user_id: user.id,
     email: `${mockRole}@farmaciabrito.dev`,
     profile: {
@@ -211,7 +218,37 @@ export async function mockGetSession(): Promise<ActionResult<GetSessionOutput>> 
       crf_uf: mockRole === "pharmacist" ? "BA" : null,
       active: true,
     },
-  });
+  };
+}
+
+export async function mockGetSession(): Promise<ActionResult<GetSessionOutput>> {
+  return ok(mockSignedIn ? mockSession() : null);
+}
+
+export async function mockSignIn(input: unknown): Promise<ActionResult<SessionInfo>> {
+  await delay();
+  const parsed = signInInput.safeParse(input);
+  if (!parsed.success) return validation(parsed.error, "Confira o e-mail e a senha.");
+  const [local, domain] = parsed.data.email.toLowerCase().split("@");
+  const role = (["admin", "pharmacist", "clerk", "stock_keeper"] as const).find((r) => r === local);
+  if (!role || domain !== "farmaciabrito.dev" || parsed.data.password !== MOCK_PASSWORD) {
+    return fail("UNAUTHENTICATED", "E-mail ou senha incorretos");
+  }
+  mockRole = role;
+  mockSignedIn = true;
+  return ok(mockSession());
+}
+
+export async function mockSignOut(): Promise<ActionResult<null>> {
+  await delay();
+  mockSignedIn = false;
+  return ok(null);
+}
+
+/** Só para testes: volta ao estado inicial (logado como admin). */
+export function resetMockSession(): void {
+  mockSignedIn = true;
+  mockRole = "admin";
 }
 
 // ---------------------------------------------------------------------------

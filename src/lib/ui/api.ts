@@ -19,6 +19,7 @@ import type {
   ListProductsOutput,
   ProductMutationOutput,
   SearchProductsOutput,
+  SessionInfo,
   StockMovement,
   WriteOffExpiredOutput,
 } from "@/lib/contracts";
@@ -27,6 +28,8 @@ import { mockSearchProducts } from "./mocks/products";
 
 /** Saída de cada action. A entrada é sempre `unknown` e validada pela action com o schema do contrato. */
 export interface ActionOutputs {
+  "auth.signIn": SessionInfo;
+  "auth.signOut": null;
   "auth.getSession": GetSessionOutput;
   "products.list": ListProductsOutput;
   "products.get": GetProductOutput;
@@ -48,6 +51,8 @@ type Registry = { [K in ActionName]: Impl<K> };
 type Loader<K extends ActionName> = () => Promise<Impl<K>>;
 
 const MOCKS: Registry = {
+  "auth.signIn": mocks.mockSignIn,
+  "auth.signOut": mocks.mockSignOut,
   "auth.getSession": mocks.mockGetSession,
   "products.list": mocks.mockListProducts,
   "products.get": mocks.mockGetProduct,
