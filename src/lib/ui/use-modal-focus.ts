@@ -11,6 +11,21 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
+/**
+ * Pilha dos modais abertos (ordem de abertura). Só o modal do topo trata Tab/Esc:
+ * com Drawer + paleta abertos, Esc fecha só a paleta e o foco volta para o Drawer.
+ */
+const modalStack: symbol[] = [];
+
+/** true quando há algum modal (Drawer, paleta etc.) aberto que usa este hook. */
+export function isAnyModalOpen(): boolean {
+  return modalStack.length > 0;
+}
+
+function isTopModal(token: symbol): boolean {
+  return modalStack[modalStack.length - 1] === token;
+}
+
 /** Elementos focáveis por Tab dentro do container, ignorando os ocultos/inertes. */
 export function getTabbable(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -53,6 +68,8 @@ export function useModalFocus({
 
   useEffect(() => {
     if (!open) return;
+    const token = Symbol("modal");
+    modalStack.push(token);
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -70,9 +87,9 @@ export function useModalFocus({
     const rafId = window.requestAnimationFrame(focusInitial);
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTopModal(token)) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        event.stopPropagation();
         onCloseRef.current();
         return;
       }
@@ -106,6 +123,8 @@ export function useModalFocus({
     return () => {
       window.cancelAnimationFrame(rafId);
       document.removeEventListener("keydown", handleKeyDown, true);
+      const index = modalStack.lastIndexOf(token);
+      if (index !== -1) modalStack.splice(index, 1);
       if (lockScroll) document.body.style.overflow = prevOverflow;
       if (previousFocus && previousFocus.isConnected) previousFocus.focus();
     };

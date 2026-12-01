@@ -13,7 +13,7 @@ import { formatBRL, formatQuantity } from "@/lib/contracts";
 import { mockSearchProducts } from "@/lib/ui/mocks/products";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { ALL_NAV_ITEMS } from "@/lib/ui/navigation";
-import { useModalFocus } from "@/lib/ui/use-modal-focus";
+import { isAnyModalOpen, useModalFocus } from "@/lib/ui/use-modal-focus";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -36,13 +36,17 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // Com outro modal aberto (ex.: Drawer), os atalhos não abrem a paleta por cima dele.
+      const blockedByOtherModal = !open && isAnyModalOpen();
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (blockedByOtherModal) return;
         handleOpenChange(!open);
         return;
       }
       if (event.key === "F2") {
         event.preventDefault();
+        if (blockedByOtherModal) return;
         handleOpenChange(true);
         return;
       }
