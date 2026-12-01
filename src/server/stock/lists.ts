@@ -1,51 +1,11 @@
-import type { ListLotsInput, ListMovementsInput, LotRow, MovementRow, Page, PageQuery } from "@/lib/contracts";
-import { ActionError, unwrap, type DbClient } from "../actions/run-action";
+import type { ListLotsInput, ListMovementsInput, LotRow, MovementRow, Page } from "@/lib/contracts";
+import type { DbClient } from "../actions/run-action";
+import { stableSort, likePattern, regexPattern, readPage } from "../page-query";
 
 const lotColumns = "lot_id,product_id,lot_number,expires_on,balance,expiry_status,product_name,product_ean,classification,days_to_expiry,location";
 const movementColumns = "id,lot_id,product_id,type,quantity,reason,user_id,occurred_at,sale_id,dispensation_id,nfe_import_id,inventory_count_id,transfer_group,reverses_movement_id,lot_number,product_name,user_name";
 const lotSortKeys = new Set(lotColumns.split(","));
 const movementSortKeys = new Set(movementColumns.split(","));
-
-function stableSort(input: PageQuery, allowed: Set<string>, defaults: PageQuery["sort"], tie: PageQuery["sort"][number]) {
-  const used = new Set<string>();
-  const sort = input.sort.filter(({ id }) => {
-    if (!allowed.has(id) || used.has(id)) return false;
-    used.add(id);
-    return true;
-  });
-  if (sort.length === 0) sort.push(...defaults);
-  if (!used.has(tie.id)) sort.push(tie);
-  return sort;
-}
-
-function likePattern(value: string) {
-  return "%" + value.replace(/[\\%_]/g, "\\$&") + "%";
-}
-
-function regexPattern(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-interface PageResponse<T> {
-  data: T[] | null;
-  count: number | null;
-  error: { code: string; message: string } | null;
-}
-
-async function readPage<T>(input: PageQuery, request: (from: number, to: number) => PromiseLike<PageResponse<T>>): Promise<Page<T>> {
-  const { page, pageSize } = input;
-  const offset = (page - 1) * pageSize;
-  const result = await request(offset, offset + pageSize - 1);
-  if (result.error?.code === "PGRST103" && offset > 0) {
-    const first = await request(0, 0);
-    await unwrap(first);
-    if (first.count === null) throw new ActionError("INTERNAL");
-    return { rows: [], total: first.count, page, pageSize };
-  }
-  const rows = await unwrap(result);
-  if (rows === null || result.count === null) throw new ActionError("INTERNAL");
-  return { rows, total: result.count, page, pageSize };
-}
 
 function omitViewColumns<T extends { search_text?: string; product_active?: boolean }>(row: T) {
   const output = { ...row };
