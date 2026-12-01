@@ -179,6 +179,8 @@ export const confirmNfeInput = z.object({
           lot_number: z.string().trim().min(1, "Informe o lote").max(40),
           expires_on: isoDate,
           manufactured_on: isoDate.optional(),
+          /** Corrige o fator sugerido pelo parser (qTrib/qCom). Entrada = quantidade da nota × fator. ADR-018. */
+          units_per_package: z.number().int().min(1, "Mínimo 1").max(10_000).optional(),
         })
         .refine((v) => !!v.product_id !== !!v.new_product, {
           message: "Escolha um produto existente OU cadastre um novo",
@@ -206,7 +208,7 @@ export interface NfeRow extends Pick<NfeImport, "id" | "access_key" | "number" |
 export type ListNfeOutput = Page<NfeRow>;
 
 // =====================================================================
-// Balcão (venda simples — sem controlados/antimicrobianos na F2)
+// Balcão (venda simples — sem controlados, antimicrobianos e GLP-1: exigem receita, ADR-018)
 // =====================================================================
 /** sales.register — T2 planeja FEFO por item e chama rpc register_sale (preço vem do cadastro). */
 export const registerSaleInput = z.object({

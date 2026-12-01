@@ -251,6 +251,8 @@ export const nfeImportItemSchema = z.object({
   anvisa_registry: z.string().nullable(),
   pmc: money.nullable(),
   matched_product_id: uuid.nullable(),
+  /** Unidades por embalagem comercial (ADR-018): entrada = quantity × units_per_package. */
+  units_per_package: z.number().int().min(1).max(10_000),
 });
 export type NfeImportItem = z.infer<typeof nfeImportItemSchema>;
 
