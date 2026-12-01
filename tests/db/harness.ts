@@ -35,7 +35,7 @@ export async function createTestDb(): Promise<PGlite> {
 }
 
 /** Cria usuário em auth.users + profiles (como superusuário). */
-export async function createUser(db: PGlite, role: Role, name = role): Promise<string> {
+export async function createUser(db: PGlite, role: Role, name: string = role): Promise<string> {
   const id = crypto.randomUUID();
   await db.query("insert into auth.users (id, email) values ($1, $2)", [id, `${name}@test.local`]);
   await db.query(
