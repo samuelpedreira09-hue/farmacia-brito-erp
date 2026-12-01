@@ -99,6 +99,8 @@ export interface WriteOffExpiredOutput {
 /** stock.listLots — Lotes & Validade (paginação no servidor). */
 export const listLotsInput = pageQuerySchema.extend({
   product_id: uuid.optional(),
+  /** Busca exata de um lote (Drawer). Combine com only_with_balance: false para ver lote zerado. */
+  lot_id: uuid.optional(),
   expiry_status: z.array(expiryStatusSchema).optional(),
   only_with_balance: z.boolean().default(true),
 });
