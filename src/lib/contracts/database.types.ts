@@ -24,6 +24,7 @@ import type {
   Supplier,
 } from "./entities";
 import type { DashboardSummary, LotRow, MovementRow } from "./api";
+import type { ProductRow } from "./api-f2";
 import type {
   AppRole,
   ControlledList,
@@ -112,6 +113,8 @@ export interface Database {
       v_lot_rows: { Row: Plain<LotRow> & { product_active: boolean; search_text: string }; Relationships: [] };
       /** Extrato paginável: MovementRow + search_text. */
       v_movement_rows: { Row: Plain<MovementRow> & { search_text: string }; Relationships: [] };
+      /** Cadastro paginável: ProductRow + manufacturer_id + search_text (search_normalize). */
+      v_product_rows: { Row: Plain<ProductRow> & { manufacturer_id: string | null; search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
@@ -150,6 +153,14 @@ export interface Database {
         Returns: Database["public"]["Tables"]["inventory_count_items"]["Row"];
       };
       close_inventory: { Args: { p_count_id: string }; Returns: StockMovement[] };
+      create_nfe_draft: {
+        Args: { p_import: unknown; p_items: unknown };
+        Returns: { import: Plain<NfeImport>; items: Plain<NfeImportItem>[] };
+      };
+      cancel_sale: {
+        Args: { p_sale_id: string; p_reason: string };
+        Returns: { sale: Plain<Sale>; reversals: Plain<StockMovement>[] };
+      };
       dashboard_summary: { Args: { p_today?: string }; Returns: Plain<DashboardSummary> };
     };
     Enums: {

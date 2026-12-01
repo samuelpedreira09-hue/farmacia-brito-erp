@@ -104,7 +104,12 @@ export const updateProductInput = z
   .object({ id: uuid, active: z.boolean().optional(), ...productFields })
   .partial()
   .required({ id: true })
-  .extend({ controlled_list: controlledListSchema.nullable().optional() })
+  // Zod 4: .partial() preserva .default() — redefinimos sem default para o PATCH não inventar valores
+  .extend({
+    classification: productClassSchema.optional(),
+    controlled_list: controlledListSchema.nullable().optional(),
+    min_stock: z.number().int().nonnegative().optional(),
+  })
   .refine((v) => v.classification === undefined || (v.classification === "controlled") === !!v.controlled_list, {
     path: ["controlled_list"],
     message: "Controlado exige a lista da Portaria 344/98 (e só controlado tem lista)",
