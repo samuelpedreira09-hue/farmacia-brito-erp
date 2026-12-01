@@ -129,3 +129,98 @@ describe("DataTable — ação da linha", () => {
     expect(screen.queryByRole("button", { name: /ver detalhes/i })).not.toBeInTheDocument();
   });
 });
+
+describe("DataTable — erro, página fora do intervalo e PageQuery emitido", () => {
+  const rows: RowItem[] = Array.from({ length: 10 }, (_, i) => ({
+    id: String(i + 1),
+    name: `Produto ${i + 1}`,
+    balance: i,
+  }));
+
+  it("mostra a falha com 'Tentar novamente' em vez do estado vazio", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        data={{ rows: [], total: 0, page: 1, pageSize: 10 }}
+        query={baseQuery}
+        onQueryChange={vi.fn()}
+        error="Não foi possível carregar os lotes."
+        onRetry={onRetry}
+        emptyTitle="Sem lotes"
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar os lotes.");
+    expect(screen.queryByText("Sem lotes")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 registros")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("não mostra 'Mostrando 11–10' quando a página ficou sem linhas e leva à última página", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    const query: PageQuery = { ...baseQuery, page: 2 };
+    render(
+      <DataTable
+        columns={columns}
+        data={{ rows: [], total: 10, page: 2, pageSize: 10 }}
+        query={query}
+        onQueryChange={onQueryChange}
+      />,
+    );
+
+    expect(screen.queryByText(/Mostrando 11/)).not.toBeInTheDocument();
+    expect(screen.getByText("Nenhum registro nesta página · 10 no total")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ir para a última página" }));
+    expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 1 });
+
+    await user.click(screen.getByRole("button", { name: "Página anterior" }));
+    expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 1 });
+  });
+
+  it("mostra o intervalo real da página parcial", () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={{ rows: rows.slice(0, 3), total: 13, page: 2, pageSize: 10 }}
+        query={{ ...baseQuery, page: 2 }}
+        onQueryChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Mostrando 11–13 de 13")).toBeInTheDocument();
+  });
+
+  it("emite PageQuery para busca, ordenação e navegação", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    const query: PageQuery = { page: 2, pageSize: 10, sort: [], q: undefined };
+    render(
+      <DataTable
+        columns={columns}
+        data={{ rows, total: 35, page: 2, pageSize: 10 }}
+        query={query}
+        onQueryChange={onQueryChange}
+        searchPlaceholder="Buscar produto"
+      />,
+    );
+
+    await user.type(screen.getByRole("searchbox", { name: "Buscar produto" }), "  dipirona {Enter}");
+    expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 1, q: "dipirona" });
+
+    await user.click(screen.getByRole("button", { name: /Produto/ }));
+    expect(onQueryChange).toHaveBeenLastCalledWith({
+      ...query,
+      page: 1,
+      sort: [{ id: "name", desc: false }],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 3 });
+
+    await user.click(screen.getByRole("button", { name: "Página anterior" }));
+    expect(onQueryChange).toHaveBeenLastCalledWith({ ...query, page: 1 });
+  });
+});

@@ -13,6 +13,7 @@ import {
   type LegacyColumnDef,
 } from "@tanstack/react-table/legacy";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -22,6 +23,7 @@ import {
   ChevronRight,
   Columns3,
   Download,
+  RotateCw,
   Rows3,
   Search,
   Trash2,
@@ -108,6 +110,10 @@ export interface DataTableProps<T extends RowData> {
   onQueryChange: (next: PageQuery) => void;
   storageKey?: string;
   loading?: boolean;
+  /** Mensagem pt-BR de falha ao carregar (ex.: ActionResult { ok: false }). Tem prioridade sobre o estado vazio. */
+  error?: string | null;
+  /** Ação do botão "Tentar novamente" no estado de erro. */
+  onRetry?: () => void;
   searchPlaceholder?: string;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -132,6 +138,8 @@ export function DataTable<T extends RowData>({
   onQueryChange,
   storageKey,
   loading = false,
+  error = null,
+  onRetry,
   searchPlaceholder = "Filtrar nesta tabela...",
   emptyTitle = "Nenhum registro encontrado",
   emptyDescription = "Tente ajustar os filtros ou cadastrar um novo item.",
@@ -219,6 +227,18 @@ export function DataTable<T extends RowData>({
   });
 
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const rowCount = data.rows.length;
+  const firstRowNumber = (data.page - 1) * data.pageSize + 1;
+  // Página fora do intervalo (ex.: dados mudaram e a página atual ficou vazia).
+  const pageOutOfRange = !loading && !error && rowCount === 0 && data.total > 0;
+  const footerText =
+    error || loading
+      ? null
+      : data.total === 0
+        ? "0 registros"
+        : rowCount === 0
+          ? `Nenhum registro nesta página · ${data.total} no total`
+          : `Mostrando ${firstRowNumber}–${firstRowNumber + rowCount - 1} de ${data.total}`;
   const visibleLeafColumns = table.getVisibleLeafColumns();
   const hasRowAction = Boolean(onRowClick);
   const columnCount = Math.max(1, visibleLeafColumns.length + (hasRowAction ? 1 : 0));
@@ -480,7 +500,7 @@ export function DataTable<T extends RowData>({
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            disabled={loading || data.rows.length === 0}
+            disabled={loading || Boolean(error) || data.rows.length === 0}
           >
             <Download className="size-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Exportar CSV</span>
@@ -554,6 +574,41 @@ export function DataTable<T extends RowData>({
                   {hasRowAction && <td className="px-3 py-1.5" />}
                 </tr>
               ))
+            ) : error ? (
+              <tr>
+                <td colSpan={columnCount} className="px-4 py-10 text-center">
+                  <div data-slot="table-error-state" className="mx-auto max-w-sm space-y-2">
+                    <p role="alert" className="flex items-center justify-center gap-2 text-sm font-medium text-destructive">
+                      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                      {error}
+                    </p>
+                    {onRetry && (
+                      <div className="pt-2">
+                        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                          <RotateCw className="size-3.5" aria-hidden="true" />
+                          Tentar novamente
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ) : pageOutOfRange ? (
+              <tr>
+                <td colSpan={columnCount} className="px-4 py-10 text-center">
+                  <div data-slot="table-page-out-of-range" className="mx-auto max-w-sm space-y-2">
+                    <p className="text-sm font-medium text-foreground">Esta página não tem mais registros</p>
+                    <p className="text-xs text-muted-foreground">
+                      Os dados mudaram desde a última consulta. Há {data.total} registro(s) em {totalPages} página(s).
+                    </p>
+                    <div className="pt-2">
+                      <Button type="button" size="sm" onClick={() => onQueryChange({ ...query, page: totalPages })}>
+                        Ir para a última página
+                      </Button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
             ) : table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td
@@ -632,13 +687,8 @@ export function DataTable<T extends RowData>({
 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
-        <p className="tabular">
-          {data.total === 0
-            ? "0 registros"
-            : `Mostrando ${(data.page - 1) * data.pageSize + 1}–${Math.min(
-                data.page * data.pageSize,
-                data.total,
-              )} de ${data.total}`}
+        <p className="tabular" aria-live="polite">
+          {footerText ?? (loading ? "Carregando..." : "—")}
         </p>
 
         <div className="flex items-center gap-2">
@@ -653,7 +703,10 @@ export function DataTable<T extends RowData>({
               aria-label="Página anterior"
               disabled={loading || data.page <= 1}
               onClick={() =>
-                onQueryChange({ ...query, page: Math.max(1, data.page - 1) })
+                onQueryChange({
+                  ...query,
+                  page: Math.max(1, Math.min(totalPages, data.page - 1)),
+                })
               }
             >
               <ChevronLeft className="size-4" />

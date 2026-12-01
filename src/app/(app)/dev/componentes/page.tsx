@@ -21,6 +21,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { ScannerInput } from "@/components/scanner-input";
 import { Button } from "@/components/ui/button";
 import {
+  type AppError,
   formatDate,
   formatQuantity,
   pageQuerySchema,
@@ -37,12 +38,17 @@ function addDays(baseIso: string, delta: number): string {
 
 const SHOWCASE_TODAY = "2026-12-01";
 
+const SHOWCASE_LOAD_ERROR: AppError = {
+  code: "INTERNAL",
+  message: "Não foi possível carregar os lotes. Verifique a conexão e tente novamente.",
+};
+
 export default function ComponentesShowcasePage() {
   const today = SHOWCASE_TODAY;
   const allLots = useMemo(() => buildMockLots(today), [today]);
 
   const [kpiLoading, setKpiLoading] = useState(false);
-  const [tableStateMode, setTableStateMode] = useState<"data" | "loading" | "empty">("data");
+  const [tableStateMode, setTableStateMode] = useState<"data" | "loading" | "empty" | "error">("data");
   const [selectedLot, setSelectedLot] = useState<LotRow | null>(null);
   const [lastScanned, setLastScanned] = useState<string | null>(null);
 
@@ -328,6 +334,14 @@ export default function ComponentesShowcasePage() {
             <Button
               type="button"
               size="sm"
+              variant={tableStateMode === "error" ? "default" : "outline"}
+              onClick={() => setTableStateMode("error")}
+            >
+              Falha
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               variant="secondary"
               onClick={() => setSelectedLot(allLots[1] ?? null)}
             >
@@ -343,6 +357,10 @@ export default function ComponentesShowcasePage() {
           query={query}
           onQueryChange={(next) => setQuery(pageQuerySchema.parse(next))}
           loading={tableStateMode === "loading"}
+          // Com TanStack Query: error={q.isError ? errorMessage(q.error) : null} e onRetry={() => q.refetch()}
+          // (errorMessage/unwrapResult em @/lib/ui/action-error). Aqui simulamos um ActionResult de falha.
+          error={tableStateMode === "error" ? SHOWCASE_LOAD_ERROR.message : null}
+          onRetry={() => setTableStateMode("data")}
           searchPlaceholder="Buscar por produto, lote ou EAN..."
           csvColumns={csvColumns}
           csvFilename="lotes-vitrine.csv"
