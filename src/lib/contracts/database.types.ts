@@ -23,6 +23,7 @@ import type {
   StockMovement,
   Supplier,
 } from "./entities";
+import type { LotRow, MovementRow } from "./api";
 import type {
   AppRole,
   ControlledList,
@@ -34,6 +35,9 @@ import type {
   ProductClass,
   SaleStatus,
 } from "./enums";
+
+/** Converte interface em tipo objeto simples (interfaces não satisfazem Record<string, unknown> do supabase-js). */
+type Plain<T> = { [K in keyof T]: T[K] };
 
 type Generated = "id" | "created_at" | "updated_at";
 type Table<Row, Defaults extends keyof Row = never> = {
@@ -79,9 +83,28 @@ export interface Database {
     Views: {
       lot_balances: { Row: LotBalance; Relationships: [] };
       product_stock: { Row: ProductStock; Relationships: [] };
+      /** Lotes & Validade paginável: LotRow + product_active + search_text (minúsculo, sem acento-normalização). */
+      v_lot_rows: { Row: Plain<LotRow> & { product_active: boolean; search_text: string }; Relationships: [] };
+      /** Extrato paginável: MovementRow + search_text. */
+      v_movement_rows: { Row: Plain<MovementRow> & { search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
+      register_entry: {
+        Args: {
+          p_product_id: string;
+          p_lot_number: string;
+          p_expires_on: string;
+          p_quantity: number;
+          p_reason: string;
+          p_manufactured_on?: string | null;
+          p_unit_cost?: number | null;
+          p_supplier_id?: string | null;
+          p_invoice_number?: string | null;
+          p_nfe_import_id?: string | null;
+        };
+        Returns: { lot: Lot; movement: StockMovement; lot_created: boolean };
+      };
       expiry_status: { Args: { p_expires_on: string; p_today?: string }; Returns: string };
       app_today: { Args: Record<string, never>; Returns: string };
       current_app_role: { Args: Record<string, never>; Returns: AppRole | null };
