@@ -86,3 +86,46 @@ describe("DataTable", () => {
     expect(csv).toContain('"Amoxicilina; 500mg";15');
   });
 });
+
+describe("DataTable — ação da linha", () => {
+  const rows: RowItem[] = [
+    { id: "1", name: "Dipirona 500mg", balance: 42 },
+    { id: "2", name: "Amoxicilina 500mg", balance: 15 },
+  ];
+  const page: Page<RowItem> = { rows, total: 2, page: 1, pageSize: 10 };
+
+  it("expõe um botão focável com nome acessível que abre a linha por Enter e Espaço", async () => {
+    const user = userEvent.setup();
+    const onRowClick = vi.fn();
+
+    render(
+      <DataTable
+        columns={columns}
+        data={page}
+        query={baseQuery}
+        onQueryChange={vi.fn()}
+        getRowId={(r) => r.id}
+        onRowClick={onRowClick}
+        rowActionLabel={(r) => `Ver detalhes de ${r.name}`}
+      />,
+    );
+
+    const first = screen.getByRole("button", { name: "Ver detalhes de Dipirona 500mg" });
+    first.focus();
+    await user.keyboard("{Enter}");
+    expect(onRowClick).toHaveBeenLastCalledWith(rows[0]);
+
+    const second = screen.getByRole("button", { name: "Ver detalhes de Amoxicilina 500mg" });
+    second.focus();
+    await user.keyboard(" ");
+    expect(onRowClick).toHaveBeenLastCalledWith(rows[1]);
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("não renderiza coluna de ação sem onRowClick", () => {
+    render(
+      <DataTable columns={columns} data={page} query={baseQuery} onQueryChange={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: /ver detalhes/i })).not.toBeInTheDocument();
+  });
+});

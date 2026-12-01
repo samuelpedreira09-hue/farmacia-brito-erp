@@ -119,6 +119,8 @@ export interface DataTableProps<T extends RowData> {
   csvFilename?: string;
   toolbarExtra?: ReactNode;
   onRowClick?: (row: T) => void;
+  /** Nome acessível do botão de ação da linha (ex.: "Ver detalhes do lote L123"). */
+  rowActionLabel?: (row: T) => string;
   getRowId?: (row: T, index: number) => string;
   className?: string;
 }
@@ -138,6 +140,7 @@ export function DataTable<T extends RowData>({
   csvFilename = "exportacao.csv",
   toolbarExtra,
   onRowClick,
+  rowActionLabel,
   getRowId,
   className,
 }: DataTableProps<T>) {
@@ -217,6 +220,8 @@ export function DataTable<T extends RowData>({
 
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const visibleLeafColumns = table.getVisibleLeafColumns();
+  const hasRowAction = Boolean(onRowClick);
+  const columnCount = Math.max(1, visibleLeafColumns.length + (hasRowAction ? 1 : 0));
 
   const handleExportCsv = () => {
     const colsToExport: CsvColumn<T>[] =
@@ -525,6 +530,11 @@ export function DataTable<T extends RowData>({
                     </th>
                   );
                 })}
+                {hasRowAction && (
+                  <th scope="col" className="w-px px-3 py-2.5 text-right font-medium whitespace-nowrap">
+                    <span className="sr-only">Ações</span>
+                  </th>
+                )}
               </tr>
             ))}
           </thead>
@@ -541,12 +551,13 @@ export function DataTable<T extends RowData>({
                       <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
                     </td>
                   ))}
+                  {hasRowAction && <td className="px-3 py-1.5" />}
                 </tr>
               ))
             ) : table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={Math.max(1, visibleLeafColumns.length)}
+                  colSpan={columnCount}
                   className="px-4 py-10 text-center"
                 >
                   <div
@@ -594,6 +605,24 @@ export function DataTable<T extends RowData>({
                       )}
                     </td>
                   ))}
+                  {onRowClick && (
+                    <td className="px-3 py-1.5 text-right align-middle">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        data-slot="row-action"
+                        className="pointer-coarse:size-11"
+                        aria-label={rowActionLabel ? rowActionLabel(row.original) : "Ver detalhes"}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRowClick(row.original);
+                        }}
+                      >
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

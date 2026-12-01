@@ -347,6 +347,7 @@ export default function ComponentesShowcasePage() {
           csvFilename="lotes-vitrine.csv"
           getRowId={(row) => row.lot_id}
           onRowClick={(row) => setSelectedLot(row)}
+          rowActionLabel={(row) => `Ver detalhes do lote ${row.lot_number}`}
           emptyTitle="Nenhum lote encontrado"
           emptyDescription="Não há lotes correspondentes aos filtros aplicados."
           emptyAction={{
