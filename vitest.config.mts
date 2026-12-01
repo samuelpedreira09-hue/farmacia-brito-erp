@@ -14,6 +14,7 @@ export default defineConfig({
           environment: "node",
           include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
           testTimeout: 30_000,
+          hookTimeout: 120_000, // PGlite: cada arquivo aplica as migrações no beforeAll; em paralelo pode passar de 10s
         },
       },
       {
