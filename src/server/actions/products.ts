@@ -45,11 +45,7 @@ export async function createProduct(input: unknown): Promise<ActionResult<Produc
 
 export async function updateProduct(input: unknown): Promise<ActionResult<ProductMutationOutput>> {
   return runAction(updateProductInput, input, async (db, data) => {
-    const { id, ...fields } = data;
-    const patch: Partial<typeof fields> = { ...fields };
-    for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
-      if (patch[key] === undefined || !Object.hasOwn(Object(input), key)) delete patch[key];
-    }
+    const { id, ...patch } = data;
     const products = db.from("products");
     const query = Object.keys(patch).length === 0
       ? products.select(productColumns).eq("id", id)
