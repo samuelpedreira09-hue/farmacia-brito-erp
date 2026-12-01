@@ -49,7 +49,7 @@ function renderDashboard() {
       <LazyMotion features={domAnimation}>{children}</LazyMotion>
     </QueryClientProvider>
   );
-  return render(<DashboardView />, { wrapper });
+  return { client, ...render(<DashboardView />, { wrapper }) };
 }
 
 beforeEach(() => {
@@ -57,7 +57,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Dashboard (Visão geral)", () => {
+// Recharts + contagem animada dos KPIs no jsdom passam de 5 s sob carga paralela da suíte (flake visto em 5,4 s).
+describe("Dashboard (Visão geral)", { timeout: 15_000 }, () => {
   it("mostra os 6 KPIs, 12 barras de vencimento, Ação hoje e produtos parados", async () => {
     callAction.mockResolvedValue({ ok: true, data: SUMMARY });
     const { container } = renderDashboard();
@@ -121,6 +122,63 @@ describe("Dashboard (Visão geral)", () => {
     await screen.findByRole("table", { name: /Vencimentos por semana/ });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(callAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("Tab pula o gráfico (aria-hidden sem tab stop) e vai para Ação hoje", async () => {
+    const user = userEvent.setup();
+    callAction.mockResolvedValue({ ok: true, data: SUMMARY });
+    const { container } = renderDashboard();
+    await screen.findByRole("table", { name: /Vencimentos por semana/ });
+    await waitFor(() => expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(12));
+
+    const chart = container.querySelector("[data-slot=expiry-timeline] [aria-hidden=true]")!;
+    const focusables = Array.from(chart.querySelectorAll<HTMLElement | SVGElement>("[tabindex]")).filter(
+      (el) => Number(el.getAttribute("tabindex")) >= 0,
+    );
+    expect(focusables).toHaveLength(0);
+
+    await user.tab();
+    expect(chart.contains(document.activeElement)).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: /Lotes vencidos para retirar/ }));
+  });
+
+  it("refetch que falha mantém os dados com aviso e recupera no retry", async () => {
+    const user = userEvent.setup();
+    callAction
+      .mockResolvedValueOnce({ ok: true, data: SUMMARY })
+      .mockResolvedValueOnce({ ok: false, error: { code: "INTERNAL", message: "Falha ao consultar o painel." } })
+      .mockResolvedValueOnce({ ok: true, data: { ...SUMMARY, stockouts: 9 } });
+    const { client } = renderDashboard();
+    await screen.findByRole("table", { name: /Vencimentos por semana/ });
+
+    await client.refetchQueries({ queryKey: ["dashboard", "summary"] });
+    const warning = await screen.findByRole("status");
+    expect(warning).toHaveTextContent("Não foi possível atualizar agora; exibindo os últimos dados carregados.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("table", { name: /Vencimentos por semana/ })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Losartana 50mg" })).toBeInTheDocument();
+
+    await user.click(within(warning).getByRole("button", { name: "Tentar novamente" }));
+    await waitFor(() => expect(screen.queryByText(/Não foi possível atualizar agora/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("9")).toBeInTheDocument());
+    expect(callAction).toHaveBeenCalledTimes(3);
+  });
+
+  it("vazio: 12 semanas zeradas e nenhum produto parado mostram mensagens úteis", async () => {
+    callAction.mockResolvedValue({
+      ok: true,
+      data: {
+        ...SUMMARY,
+        expiry_timeline: WEEK_STARTS.map((week_start) => ({ week_start, lots: 0, units: 0, value: 0 })),
+        top_idle: [],
+      },
+    });
+    renderDashboard();
+
+    expect(await screen.findByText("Nenhum lote vence nas próximas 12 semanas.")).toBeInTheDocument();
+    const timeline = screen.getByRole("table", { name: /Vencimentos por semana/ });
+    expect(within(timeline).getAllByRole("row")).toHaveLength(13);
+    expect(screen.getByText("Nenhum produto parado: todos os itens com saldo tiveram venda recente.")).toBeInTheDocument();
   });
 
   it("atualiza a cada 5 minutos", () => {

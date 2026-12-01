@@ -47,7 +47,7 @@ interface KpiDef {
 }
 
 const KPIS: KpiDef[] = [
-  { key: "stock_value", title: "Valor em estoque", value: (s) => s.stock_value, format: "currency", subtitle: "Saldo vendável × custo do lote", icon: Wallet, tone: "default" },
+  { key: "stock_value", title: "Valor em estoque", value: (s) => s.stock_value, format: "currency", subtitle: "Saldo em estoque × custo do lote, ou do cadastro quando faltar", icon: Wallet, tone: "default" },
   { key: "expiring_30", title: "Vencem em 30 dias", value: (s) => s.expiring_30, format: "integer", subtitle: "Lotes com saldo", icon: CalendarX2, tone: "danger" },
   { key: "expiring_60", title: "Vencem em 60 dias", value: (s) => s.expiring_60, format: "integer", subtitle: "Lotes com saldo (acumulado)", icon: CalendarClock, tone: "warning" },
   { key: "expiring_90", title: "Vencem em 90 dias", value: (s) => s.expiring_90, format: "integer", subtitle: "Lotes com saldo (acumulado)", icon: CalendarRange, tone: "warning" },
@@ -212,7 +212,10 @@ function ExpiryTimelineCard({
         <>
           <div className="relative h-64" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 720, height: 256 }}>
-              <BarChart data={timeline} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+              <BarChart
+                data={timeline}
+                accessibilityLayer={false}
+                margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
                 <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="week_start"
