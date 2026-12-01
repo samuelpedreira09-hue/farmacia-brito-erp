@@ -81,21 +81,26 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite para list (filtros, paginação, below_min), create (controlado sem lista → VALIDATION), update de preço por estoquista → RT_REQUIRED, dashboard (shape completo); typecheck/lint/test verdes.
 - depende de: F2-T1-01
-[F2-T2-03] [T2] [doing] Importação de NF-e (XML)
+[F2-T2-03] [T2] [review] Importação de NF-e (XML) (APROVADO em 63f5c71; merge com o login)
 - contexto: parser em `src/server/nfe/parse.ts` com fast-xml-parser (ADR-015): chave (infNFe@Id sem "NFe", 44 dígitos), ide (nNF, serie, dhEmi), emit (CNPJ, xNome, xFant, IE, fone, enderEmit → address {logradouro,numero,bairro,cidade,uf,cep}), det/prod (nItem, cProd, cEAN ou cEANTrib — "SEM GTIN" → null, xProd, NCM, qCom inteiro, vUnCom), med (cProdANVISA, vPMC), rastro (nLote, qLote, dFab, dVal). Um `det` com N `rastro` vira N itens (um por lote, quantidade = qLote). Sem rastro: lote/validade ficam vazios para a conferência preencher. Erros de XML → VALIDATION com mensagem pt-BR ("Arquivo não é uma NF-e válida", "NF-e sem itens"...). Actions: `nfe.upload` (parse → insere nfe_imports(draft, parsed com emit) + itens → sugestões: EAN exato em products, senão nome normalizado), `nfe.get`, `nfe.confirm` (rpc confirm_nfe_import), `nfe.cancel`, `nfe.list`. Duplicada (23505) → CONFLICT "Esta NF-e já foi importada".
 - arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fast-xml-parser)
 - critério de aceite: testes do parser com os XMLs de `tests/fixtures/nfe/` (F2-T4-01) cobrindo: 2 rastros no mesmo det, SEM GTIN, sem rastro, XML inválido; integração upload→confirm em PGlite; typecheck/lint/test verdes.
 - depende de: F2-T4-01
-[F2-T2-04] [T2] [todo] Vendas e inventário
+[F2-T2-04] [T2] [review] Vendas e inventário (APROVADO em 1200703; merge com o login)
 - contexto: `sales.register` (para cada item, planFefo; shortfall → INSUFFICIENT_STOCK com o nome do produto; depois rpc register_sale com as alocações), `sales.cancel` (só no mesmo dia em America/Bahia e só o vendedor ou admin: estorna cada movimento via register_movements com reverses_movement_id e marca a venda cancelled com cancel_reason), `inventory.start/get/recordCount/close` (get monta InventoryLine com o saldo atual de cada lote contado + lotes com saldo ainda não contados dos mesmos produtos).
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite: venda multi-lote, controlado bloqueado (RT_REQUIRED), venda acima do saldo, cancelamento (saldo volta), cancelamento em outro dia → BUSINESS_RULE; inventário com recontagem e fechamento; typecheck/lint/test verdes.
 - depende de: F2-T2-02
-[F2-T2-05] [T2] [todo] Reviews das entregas do T3B (F2-T3-*), como na F1. Direto ao T3B, com cópia ao Maestro.
+[F2-T2-06] [T2] [todo] Decisões do usuário: unidade de embalagem na NF-e e GLP-1 (ADR-018)
+- contexto: (a) parser: para cada item, `units_per_package` = qTrib/qCom quando uTrib (normalizado em maiúsculas) ∈ {UN, UND, UNID, UNIDADE, FR, AMP, CP, COMP} e a divisão é inteira ≥ 1; senão 1. `quantity` continua a COMERCIAL (qCom, ou qLote quando há rastro) e `unit_cost` = vUnCom. Envie `units_per_package` em cada item do create_nfe_draft (a RPC já aceita). As sugestões (NfeItemSuggestion.item) passam a trazer o campo. (b) `nfe.confirm` repassa `units_per_package` da decisão, quando vier. (c) `planSaleLines`: bloquear também `glp1` (mesma mensagem e RT_REQUIRED); o banco já bloqueia.
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: testes do parser (uTrib UN com qTrib = 12 × qCom → fator 12; uTrib CX → 1; divisão não inteira → 1); integração confirm com fator corrigido; venda de GLP-1 → RT_REQUIRED; typecheck/lint/test verdes.
+- depende de: migração 20261202000300 (no main e no Supabase)
+[F2-T2-05] [T2] [doing] Reviews das entregas do T3B (F2-T3-*), como na F1. Direto ao T3B, com cópia ao Maestro.
 
 ## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
 Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Query, chaves estáveis); enquanto a action do T2 não estiver no main, use mock tipado em src/lib/ui/mocks/ com a MESMA assinatura e troque quando sair. Toda tela: loading (skeleton), vazio útil, erro com "Tentar novamente", textos pt-BR, BRL/datas via `format.ts`, prints 1366x768 + 1920x1080 + tablet em docs/screens/<ID>/.
-[F2-T3-01] [T3B] [todo] Login e sessão no shell
+[F2-T3-01] [T3B] [doing] Login e sessão no shell
 - contexto: `/login` (fora do grupo (app); RHF + zod `signInInput`; Enter envia; erro inline; após login vai para `next` — SÓ se começar com "/" e não com "//" (evita open redirect; senão vai para "/")), menu do usuário na topbar (nome, papel com APP_ROLE_LABEL, Sair), shell esconde itens que o papel não usa (ex.: Balcão para estoquista) — só UX; a segurança é do banco.
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
@@ -105,7 +110,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
 - depende de: F2-T1-01
-[F2-T3-03] [T3B] [doing] Dashboard (Visão geral) (telas pendentes — T3B sem cota)
+[F2-T3-03] [T3B] [doing] Dashboard (Visão geral) (review 1: Tab entra no gráfico aria-hidden → accessibilityLayer false; subtítulo; 2 testes)
 - contexto: `/` com dashboard.getSummary: KPIs (KpiCard com contador animado: valor em estoque, vencendo 30/60/90, perdas do mês, rupturas), linha do tempo de vencimentos por semana (Recharts BarChart, 12 semanas, eixo dd/MM, tooltip BRL/unidades, cores dos tokens), "Ação hoje" (vencidos a retirar → /estoque/lotes?status=expired, abaixo do mínimo → /alertas, controlados pendentes → /controlados), top 10 parados (tabela compacta). Stagger só no 1º carregamento; refetch a cada 5 min.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
@@ -143,4 +148,5 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - ~~Criar o projeto Supabase~~ FEITO (ADR-012)
 - ~~ADR-006~~ CONFIRMADO pelo usuário (01/12/2026)
 - Recarregar créditos do OpenCode para usar DeepSeek V4 Pro no T4?
-- GLP-1 (Ozempic, Mounjaro…): desde 2025 a ANVISA exige retenção de receita. Bloqueamos no Balcão e mandamos para o fluxo de receita (F3), como antimicrobiano? Hoje segue vendável (ADR-014).
+- ~~Unidade de embalagem na NF-e~~ DECIDIDO: quantidade tributável + correção na conferência (ADR-018)
+- ~~GLP-1~~ DECIDIDO: bloqueado no Balcão, vai para o fluxo de receita (ADR-018)
