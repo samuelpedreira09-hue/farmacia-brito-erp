@@ -109,6 +109,40 @@ describe("Drawer do lote — detalhe atual", () => {
     expect(callAction).toHaveBeenCalledWith("stock.reverseMovement", { movement_id: 7, reason: "Lançamento duplicado" });
   });
 
+  it("lote fora da 1ª página da busca por trecho: pagina até achar pelo lot_id", async () => {
+    // 250 lotes do mesmo produto casam com "AMX-2508" (AMX-2508-001…); o alvo é o 231º.
+    const all = Array.from({ length: 250 }, (_, i) => ({
+      ...LOT,
+      lot_id: `20000000-0000-4000-8000-${String(1000 + i).padStart(12, "0")}`,
+      lot_number: `AMX-2508-${String(i).padStart(3, "0")}`,
+      balance: 9,
+    }));
+    all[230] = { ...LOT, balance: 3 };
+    callAction.mockImplementation(async (name, input) => {
+      if (name === "stock.listLots") {
+        const { page, pageSize } = input as { page: number; pageSize: number };
+        return { ok: true, data: { rows: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, page, pageSize } };
+      }
+      return { ok: true, data: { rows: [ENTRY], total: 1, page: 1, pageSize: 100 } };
+    });
+    wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText((_, el) => el?.getAttribute("data-slot") === "lot-balance")).toHaveTextContent(/^3 un./));
+    const pages = callAction.mock.calls.filter(([n]) => n === "stock.listLots").map(([, i]) => (i as { page: number }).page);
+    expect(pages).toEqual([1, 2]);
+  });
+
+  it("lote inexistente: lê até o fim e mostra erro com Tentar novamente", async () => {
+    callAction.mockImplementation(async (name, input) => {
+      if (name === "stock.listLots") {
+        const { page } = input as { page: number };
+        return { ok: true, data: { rows: page === 1 ? [{ ...LOT, lot_id: "20000000-0000-4000-8000-000000000777" }] : [], total: 1, page, pageSize: 200 } };
+      }
+      return { ok: true, data: { rows: [], total: 0, page: 1, pageSize: 100 } };
+    });
+    wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lote não encontrado.");
+  });
+
   it("avisa quando o extrato mostra só os 100 movimentos mais recentes", async () => {
     callAction.mockImplementation(async (name) => {
       if (name === "stock.listLots") return { ok: true, data: { rows: [LOT], total: 1, page: 1, pageSize: 20 } };

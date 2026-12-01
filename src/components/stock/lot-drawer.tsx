@@ -34,6 +34,29 @@ interface LotDrawerProps {
 }
 
 export const STATEMENT_PAGE_SIZE = 100;
+const LOOKUP_PAGE_SIZE = 200;
+
+/**
+ * Não há "get lot" no contrato: busca em stock.listLots (produto + número do lote, inclusive saldo 0)
+ * e PAGINA até achar o lot_id ou esgotar o total — "q" é busca por trecho e pode trazer outros lotes.
+ */
+export async function findLotById(ref: LotRef): Promise<LotRow | null> {
+  for (let page = 1; ; page++) {
+    const data = unwrapResult(
+      await callAction("stock.listLots", {
+        product_id: ref.product_id,
+        q: ref.lot_number,
+        only_with_balance: false,
+        page,
+        pageSize: LOOKUP_PAGE_SIZE,
+        sort: [{ id: "lot_id", desc: false }],
+      }),
+    );
+    const found = data.rows.find((row) => row.lot_id === ref.lot_id);
+    if (found) return found;
+    if (data.rows.length === 0 || page * LOOKUP_PAGE_SIZE >= data.total) return null;
+  }
+}
 
 /** Pode estornar: não é estorno e ainda não foi estornado (o banco revalida). */
 export function canReverse(mv: MovementRow, all: MovementRow[]): boolean {
@@ -43,19 +66,11 @@ export function canReverse(mv: MovementRow, all: MovementRow[]): boolean {
 
 export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
   const open = ref !== null;
-  // Detalhe atual do lote (inclusive saldo 0): stock.listLots sem only_with_balance, filtrado pelo número
-  // do lote e pelo produto. É invalidado junto com o grupo "stock" após o estorno.
+  // Detalhe atual do lote (inclusive saldo 0). Chave no grupo "stock": refaz após o estorno.
   const detail = useQuery({
-    ...actionQuery("stock.listLots", {
-      product_id: ref?.product_id,
-      q: ref?.lot_number,
-      only_with_balance: false,
-      page: 1,
-      pageSize: 20,
-      sort: [{ id: "expires_on", desc: false }],
-    }),
+    queryKey: ["stock", "lot-detail", ref?.lot_id ?? null],
+    queryFn: () => findLotById(ref!),
     enabled: open,
-    select: (page) => page.rows.find((row) => row.lot_id === ref?.lot_id) ?? null,
   });
   const movements = useQuery({
     ...actionQuery("stock.listMovements", {
