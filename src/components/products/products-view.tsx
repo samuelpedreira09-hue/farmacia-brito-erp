@@ -21,6 +21,7 @@ import { errorMessage } from "@/lib/ui/action-error";
 import { actionQuery } from "@/lib/ui/queries";
 import { useSession } from "@/lib/ui/use-session";
 import { cn } from "@/lib/utils";
+import { qFromParam } from "@/lib/ui/url-query";
 import { ProductDrawer } from "./product-drawer";
 
 type ActiveFilter = "active" | "inactive" | "all";
@@ -79,7 +80,14 @@ export function ProductsView() {
   const session = useSession();
   const canCreate = session.data ? session.data.profile.role !== "clerk" : false;
 
-  const [query, setQuery] = useState<PageQuery>({ page: 1, pageSize: 25, sort: [{ id: "name", desc: false }] });
+  const urlQ = qFromParam(searchParams.get("q"));
+  const [query, setQuery] = useState<PageQuery>({ page: 1, pageSize: 25, sort: [{ id: "name", desc: false }], q: urlQ });
+  // ?q= (ex.: produto escolhido na paleta Ctrl+K) muda com a tela montada → aplica e volta à página 1.
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
+  if (prevUrlQ !== urlQ) {
+    setPrevUrlQ(urlQ);
+    setQuery((q) => ({ ...q, q: urlQ, page: 1 }));
+  }
   const [classes, setClasses] = useState<ProductClass[]>([]);
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("active");
   const [belowMin, setBelowMin] = useState(searchParams.get("below_min") === "1");
