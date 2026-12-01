@@ -88,3 +88,6 @@ Contratos: `src/lib/contracts/api-f2.ts` (`ACTIONS_F2`).
 - T2: `fast-xml-parser` (parse da NF-e 4.00; sem dependências nativas). Configure `ignoreAttributes: false` e `parseTagValue: false`, para que números e EAN permaneçam string e não percam zeros à esquerda.
 - T3B: componentes do shadcn via `pnpm dlx shadcn add <componente>` (select, dialog, tabs, form, popover, calendar, sheet etc.). Se o shadcn pedir um pacote novo além de @base-ui/react, cmdk e sonner, pergunte antes.
 - `recharts`, `react-hook-form`, `@hookform/resolvers` e `motion` já estão instalados.
+
+## ADR-016 — Usuários de desenvolvimento e seed no projeto real · 2026-12-01 · aceito
+Quatro usuários de dev no Supabase real, um por papel (gerente@, rt@, balcao@, estoque@ farmaciabrito.dev), com os mesmos UUIDs de `supabase/seed/00_users.sql`. As senhas são aleatórias, foram entregues ao usuário e NÃO ficam no repositório. O seed de catálogo e lotes foi carregado com `scripts/seed-remote.mts`: roda os seeds no PGlite e envia pela API logado como estoquista, então RLS, triggers e auditoria valem. Antes de usar o sistema em produção, apagar esses usuários e os dados de seed (ou criar um projeto de produção separado; recomendado).
