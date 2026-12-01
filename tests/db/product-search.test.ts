@@ -12,7 +12,7 @@ beforeAll(async () => {
       ('Novalgina', 'Dipirona monoidratada'),
       ('Dipirona Genérico', 'DIPIRONA');
   `);
-}, 60_000);
+});
 
 describe("busca normalizada de produtos", () => {
   it("search_normalize remove acento e caixa", async () => {

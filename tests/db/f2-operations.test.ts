@@ -36,7 +36,7 @@ beforeAll(async () => {
        values ('Clonazepam 2mg', 'controlled', 'B1', 20, 8) returning id`,
     )
   ).id;
-}, 60_000);
+});
 
 describe("register_sale", () => {
   it("vende consumindo dois lotes, com preço do cadastro e total calculado no banco", async () => {
