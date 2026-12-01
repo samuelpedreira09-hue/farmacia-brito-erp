@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
 import { actionQuery, invalidateStockViews } from "@/lib/ui/queries";
+import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { cn } from "@/lib/utils";
 
 /** Identidade do lote aberto (sem saldo: o saldo vem sempre da consulta atual). */
@@ -229,6 +230,7 @@ function ReverseMovementDialog({ movement, onClose }: { movement: MovementRow | 
   const reasonId = useId();
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
+  const { run: runOnce } = useSingleFlight();
   const mutation = useMutation({
     mutationFn: async (input: { movement_id: number; reason: string }) =>
       unwrapResult(await callAction("stock.reverseMovement", input)),
@@ -264,7 +266,7 @@ function ReverseMovementDialog({ movement, onClose }: { movement: MovementRow | 
       pending={mutation.isPending}
       onConfirm={() => {
         setTouched(true);
-        if (!invalid && movement) mutation.mutate({ movement_id: movement.id, reason: trimmed });
+        if (!invalid && movement) void runOnce(() => mutation.mutateAsync({ movement_id: movement.id, reason: trimmed }));
       }}
     >
       <div className="space-y-1.5 text-sm">

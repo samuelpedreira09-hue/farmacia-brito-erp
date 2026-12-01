@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
 import { invalidateStockViews } from "@/lib/ui/queries";
+import { useSingleFlight } from "@/lib/ui/use-single-flight";
 
 export const DEFAULT_WRITE_OFF_REASON = "Baixa por vencimento";
 export const PREVIEW_PAGE_SIZE = 200;
@@ -67,6 +68,7 @@ export function WriteOffExpiredDialog({ open, onOpenChange }: WriteOffExpiredDia
     retry: false,
   });
 
+  const { run: runOnce } = useSingleFlight();
   const mutation = useMutation({
     mutationFn: async (value: string) => unwrapResult(await callAction("stock.writeOffExpired", { reason: value })),
     onSuccess: async (data) => {
@@ -149,7 +151,7 @@ export function WriteOffExpiredDialog({ open, onOpenChange }: WriteOffExpiredDia
       destructive
       pending={mutation.isPending}
       confirmDisabled={reasonInvalid || !previewReady || (preview?.total ?? 0) === 0}
-      onConfirm={() => mutation.mutate(trimmed)}
+      onConfirm={() => void runOnce(() => mutation.mutateAsync(trimmed))}
     >
       <div className="space-y-3 text-sm">
         {expired.isError ? (

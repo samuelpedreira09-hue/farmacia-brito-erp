@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -141,6 +141,31 @@ describe("Drawer do lote — detalhe atual", () => {
     });
     wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Lote não encontrado.");
+  });
+
+  it("Estornar: dois cliques no mesmo tick → um único stock.reverseMovement", async () => {
+    const user = userEvent.setup();
+    let resolveReverse: (v: ActionResult<unknown>) => void = () => {};
+    callAction.mockImplementation(async (name) => {
+      if (name === "stock.listLots") return { ok: true, data: { rows: [LOT], total: 1, page: 1, pageSize: 200 } };
+      if (name === "stock.listMovements") return { ok: true, data: { rows: [ENTRY], total: 1, page: 1, pageSize: 100 } };
+      if (name === "stock.reverseMovement") return new Promise<ActionResult<unknown>>((r) => (resolveReverse = r));
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: /^Estornar entrada/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.type(within(dialog).getByLabelText("Motivo do estorno"), "Lançamento duplicado");
+    const confirm = within(dialog).getByRole("button", { name: "Estornar" });
+    act(() => {
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+    });
+    const calls = () => callAction.mock.calls.filter(([n]) => n === "stock.reverseMovement").length;
+    await waitFor(() => expect(calls()).toBe(1));
+    resolveReverse({ ok: true, data: { ...ENTRY, id: 8 } });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(calls()).toBe(1);
   });
 
   it("avisa quando o extrato mostra só os 100 movimentos mais recentes", async () => {
