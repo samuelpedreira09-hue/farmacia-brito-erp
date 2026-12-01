@@ -1,24 +1,59 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("shell abre em pt-BR com a Visão geral", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
-  await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
+/**
+ * Smoke E2E.
+ * - Públicos: sempre rodam (proxy + /login).
+ * - Autenticados: só com E2E_EMAIL/E2E_PASSWORD no ambiente (contas de dev, ADR-016). Nunca versionar senhas.
+ */
+const email = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+
+async function login(page: Page, next = "/") {
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel(/e-mail/i).fill(email!);
+  await page.getByLabel(/senha/i).first().fill(password!);
+  await page.getByRole("button", { name: /entrar/i }).click();
+}
+
+test.describe("público", () => {
+  test("rota protegida sem sessão redireciona para /login com next", async ({ page }) => {
+    await page.goto("/estoque/lotes");
+    await expect(page).toHaveURL(/\/login\?next=%2Festoque%2Flotes/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    await expect(page.getByRole("button", { name: /entrar/i })).toBeVisible();
+  });
+
+  test("next externo é ignorado na tela de login (sem open redirect)", async ({ page }) => {
+    await page.goto("/login?next=//evil.example");
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole("button", { name: /entrar/i })).toBeVisible();
+  });
 });
 
-test("navega pela sidebar até Lotes & Validade", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: /Lotes/ }).first().click();
-  await expect(page).toHaveURL(/\/estoque\/lotes$/);
-});
+test.describe("autenticado", () => {
+  test.skip(!email || !password, "defina E2E_EMAIL e E2E_PASSWORD para rodar");
 
-test("Ctrl+K abre a paleta de comandos", async ({ page }) => {
-  await page.goto("/");
-  // o listener do atalho só existe após a hidratação: repete até a paleta abrir
-  await expect(async () => {
-    await page.keyboard.press("Control+k");
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
+  test("login leva ao destino e mostra o Dashboard", async ({ page }) => {
+    await login(page, "/");
+    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("navega pela sidebar e abre a paleta com Ctrl+K", async ({ page }) => {
+    await login(page, "/");
+    await page.getByRole("link", { name: /Lotes/ }).first().click();
+    await expect(page).toHaveURL(/\/estoque\/lotes/);
+    await expect(async () => {
+      await page.keyboard.press("Control+k");
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("sair volta para /login", async ({ page }) => {
+    await login(page, "/");
+    await page.getByRole("button", { name: /menu do usuário|conta|perfil/i }).first().click();
+    await page.getByRole("menuitem", { name: /sair/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
 });
