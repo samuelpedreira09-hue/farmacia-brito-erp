@@ -15,6 +15,7 @@ import { callAction } from "@/lib/ui/api";
 import { parseIntegerBR } from "@/lib/ui/parse-number";
 import { actionQuery, invalidateStockViews } from "@/lib/ui/queries";
 import { useSession } from "@/lib/ui/use-session";
+import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { cn } from "@/lib/utils";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -203,6 +204,7 @@ function InventorySession({ countId, onExit }: { countId: string; onExit: () => 
     .filter((p): p is NonNullable<typeof p> => !!p && (p.classification === "controlled" || p.classification === "antimicrobial"));
   const isRt = session.data?.profile.role === "pharmacist";
 
+  const { run: runCloseOnce } = useSingleFlight();
   const close = useMutation({
     mutationFn: async () => unwrapResult(await callAction("inventory.close", { count_id: countId })),
     onSuccess: async (out) => {
@@ -343,7 +345,7 @@ function InventorySession({ countId, onExit }: { countId: string; onExit: () => 
         description="As diferenças dos lotes contados viram movimentações de inventário (usuário, data e motivo). Lotes não contados não são alterados."
         confirmLabel="Fechar inventário"
         pending={close.isPending}
-        onConfirm={() => close.mutate()}
+        onConfirm={() => void runCloseOnce(() => close.mutateAsync())}
       >
         <div className="space-y-3 text-sm" data-slot="inventory-close-summary">
           <ul className="space-y-1 text-foreground">

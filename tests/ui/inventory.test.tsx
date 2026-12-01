@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, domAnimation } from "motion/react";
@@ -141,6 +141,30 @@ describe("Inventário", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Fechar inventário" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Ajuste de controlado exige o farmacêutico RT.");
+  });
+
+  it("duplo clique em Fechar inventário → um único inventory.close", async () => {
+    const user = userEvent.setup();
+    searchParams = new URLSearchParams({ inv: COUNT_ID });
+    let resolveClose: (v: ActionResult<unknown>) => void = () => {};
+    callAction.mockImplementation(async (name) => {
+      if (name === "inventory.get") return { ok: true, data: detail(19) };
+      if (name === "auth.getSession") return { ok: true, data: { profile: { role: "pharmacist" } } };
+      if (name === "inventory.close") return new Promise<ActionResult<unknown>>((r) => (resolveClose = r));
+      return { ok: true, data: { product: { id: RIV.id, name: RIV.name, classification: "controlled" } } };
+    });
+    renderView();
+    await user.click(await screen.findByRole("button", { name: "Fechar inventário" }));
+    const dialog = await screen.findByRole("alertdialog");
+    const closeButton = within(dialog).getByRole("button", { name: "Fechar inventário" });
+    act(() => {
+      fireEvent.click(closeButton);
+      fireEvent.click(closeButton);
+    });
+    await waitFor(() => expect(callAction.mock.calls.filter(([n]) => n === "inventory.close")).toHaveLength(1));
+    resolveClose({ ok: true, data: { movements: [] } });
+    await screen.findByText(/Inventário fechado: 0 ajustes registrados./);
+    expect(callAction.mock.calls.filter(([n]) => n === "inventory.close")).toHaveLength(1);
   });
 
   it("summarize conta contados, pendentes e soma diferenças", () => {

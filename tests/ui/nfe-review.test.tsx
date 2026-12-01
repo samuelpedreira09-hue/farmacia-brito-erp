@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -183,6 +183,29 @@ describe("Conferência da NF-e", () => {
         },
       ],
     });
+  });
+
+  it("duplo clique em Confirmar entrada → um único nfe.confirm", async () => {
+    let resolveConfirm: (v: ActionResult<unknown>) => void = () => {};
+    callAction.mockImplementation(async (name) => {
+      if (name === "nfe.confirm") return new Promise<ActionResult<unknown>>((r) => (resolveConfirm = r));
+      return { ok: true, data: [] };
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <NfeReview draft={{ ...DRAFT, items: [DRAFT.items[0]!] }} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const confirmButton = screen.getByRole("button", { name: "Confirmar entrada" });
+    act(() => {
+      fireEvent.click(confirmButton);
+      fireEvent.click(confirmButton);
+    });
+    await waitFor(() => expect(callAction.mock.calls.filter(([n]) => n === "nfe.confirm")).toHaveLength(1));
+    resolveConfirm({ ok: true, data: { import: { ...DRAFT.import, status: "confirmed" }, entries: [{ movement: { quantity: 200 } }], created_product_ids: [] } });
+    await screen.findByText("NF-e 12345 confirmada");
+    expect(callAction.mock.calls.filter(([n]) => n === "nfe.confirm")).toHaveLength(1);
   });
 
   it("fabricação depois da validade é recusada", async () => {

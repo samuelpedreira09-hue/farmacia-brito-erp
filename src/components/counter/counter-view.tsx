@@ -13,6 +13,7 @@ import { callAction } from "@/lib/ui/api";
 import { onProductPicked } from "@/lib/ui/product-picked";
 import { invalidateStockViews } from "@/lib/ui/queries";
 import { isAnyModalOpen } from "@/lib/ui/use-modal-focus";
+import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { cn } from "@/lib/utils";
 
 /** Exigem receita e dispensação pelo RT: nunca entram no carrinho do balcão (ADR-018). */
@@ -156,16 +157,21 @@ export function CounterView() {
   const overStock = cart.filter((l) => l.quantity > l.sellable);
   const canFinish = cart.length > 0 && overStock.length === 0 && !sale.isPending;
 
+  // isPending só vira true no próximo render: o guard síncrono impede a 2ª venda (F9 duplo, duplo clique).
+  const { run: runOnce } = useSingleFlight();
   const finish = useCallback(() => {
     if (!canFinish) return;
-    sale.mutate(cart.map((l) => ({ product_id: l.product_id, quantity: l.quantity })));
-  }, [canFinish, cart, sale]);
+    const items = cartRef.current.map((l) => ({ product_id: l.product_id, quantity: l.quantity }));
+    void runOnce(() => sale.mutateAsync(items));
+  }, [canFinish, runOnce, sale]);
 
   // F9 finaliza (fora de diálogos/paleta).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "F9" || isAnyModalOpen()) return;
+      if (event.key !== "F9") return;
       event.preventDefault();
+      // F9 segurado gera eventos com repeat: só o primeiro conta.
+      if (event.repeat || isAnyModalOpen()) return;
       finish();
     };
     window.addEventListener("keydown", onKey);

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, domAnimation } from "motion/react";
@@ -160,6 +160,71 @@ describe("Balcão", () => {
     await scan(user, "7896112100782");
     expect(await screen.findByRole("alert")).toHaveTextContent("Saldo vendável insuficiente de Omeprazol 20mg.");
     expect(screen.getByRole("spinbutton", { name: "Quantidade de Omeprazol 20mg" })).toHaveValue(2);
+  });
+});
+
+describe("Balcão — venda única (guard síncrono)", () => {
+  async function cartWithOneItem() {
+    const user = userEvent.setup();
+    let resolveSale: (v: ActionResult<unknown>) => void = () => {};
+    callAction.mockImplementation(async (name, input) => {
+      if (name === "products.getByEan") return { ok: true, data: CATALOG[(input as { ean: string }).ean] ?? null };
+      if (name === "sales.register") return new Promise<ActionResult<unknown>>((r) => (resolveSale = r));
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    renderCounter();
+    await scan(user, "7891058000110");
+    await screen.findByRole("spinbutton", { name: "Quantidade de Dipirona 500mg" });
+    return { user, resolve: () => resolveSale({ ok: true, data: { sale: { total_amount: 6.9 }, items: [], movements: [] } }) };
+  }
+  const saleCalls = () => callAction.mock.calls.filter(([n]) => n === "sales.register").length;
+
+  it("dois F9 no mesmo tick → uma única chamada a sales.register", async () => {
+    const { resolve } = await cartWithOneItem();
+    act(() => {
+      fireEvent.keyDown(window, { key: "F9" });
+      fireEvent.keyDown(window, { key: "F9" });
+    });
+    await waitFor(() => expect(saleCalls()).toBe(1));
+    await act(async () => resolve());
+    expect(saleCalls()).toBe(1);
+  });
+
+  it("duplo clique em Finalizar (mesmo tick) → uma única chamada", async () => {
+    const { resolve } = await cartWithOneItem();
+    const button = screen.getByRole("button", { name: /Finalizar venda/ });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    await waitFor(() => expect(saleCalls()).toBe(1));
+    await act(async () => resolve());
+    expect(saleCalls()).toBe(1);
+  });
+
+  it("F9 com repeat (tecla segurada) é ignorado", async () => {
+    await cartWithOneItem();
+    act(() => {
+      fireEvent.keyDown(window, { key: "F9", repeat: true });
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saleCalls()).toBe(0);
+  });
+
+  it("depois que a venda termina, o guard libera a próxima", async () => {
+    const { user, resolve } = await cartWithOneItem();
+    act(() => {
+      fireEvent.keyDown(window, { key: "F9" });
+    });
+    await waitFor(() => expect(saleCalls()).toBe(1));
+    await act(async () => resolve());
+    await screen.findByText("Carrinho vazio. Bipe o primeiro produto.");
+    await scan(user, "7891058000110");
+    await screen.findByRole("spinbutton", { name: "Quantidade de Dipirona 500mg" });
+    act(() => {
+      fireEvent.keyDown(window, { key: "F9" });
+    });
+    await waitFor(() => expect(saleCalls()).toBe(2));
   });
 });
 

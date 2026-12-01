@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
 import { maskDateBR } from "@/lib/ui/date-input";
+import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { actionQuery, invalidateStockViews } from "@/lib/ui/queries";
 import { cn } from "@/lib/utils";
 import { Field } from "./manual-entry";
@@ -58,6 +59,8 @@ export function NfeReview({ draft, onClose }: NfeReviewProps) {
   const payload = buildConfirmPayload(draft, items);
   const undecided = items.filter((i) => !i.decision).length;
 
+  const { run: runConfirmOnce } = useSingleFlight();
+  const { run: runCancelOnce } = useSingleFlight();
   const confirm = useMutation({
     mutationFn: async () => unwrapResult(await callAction("nfe.confirm", payload)),
     onSuccess: async (out) => {
@@ -171,7 +174,7 @@ export function NfeReview({ draft, onClose }: NfeReviewProps) {
               aria-describedby="nfe-confirm-hint"
               onClick={() => {
                 setSubmitted(true);
-                if (payload) confirm.mutate();
+                if (payload) void runConfirmOnce(() => confirm.mutateAsync());
               }}
             >
               {confirm.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
@@ -193,7 +196,7 @@ export function NfeReview({ draft, onClose }: NfeReviewProps) {
         cancelLabel="Voltar"
         destructive
         pending={cancel.isPending}
-        onConfirm={() => cancel.mutate()}
+        onConfirm={() => void runCancelOnce(() => cancel.mutateAsync())}
       >
         {cancel.isError && (
           <p role="alert" className="text-sm text-destructive">
