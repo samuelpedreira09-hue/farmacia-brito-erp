@@ -1,12 +1,10 @@
-import { ClipboardCheck } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { InventoryView } from "@/components/inventory/inventory-view";
 
 export default function InventarioPage() {
   return (
-    <PlaceholderPage
-      title="Inventário"
-      description="Contagem física por lote, conferência com leitor de código de barras e ajustes."
-      icon={ClipboardCheck}
-    />
+    <Suspense fallback={<div className="mx-auto h-96 max-w-6xl animate-pulse rounded-xl bg-muted" aria-label="Carregando inventário" />}>
+      <InventoryView />
+    </Suspense>
   );
 }
