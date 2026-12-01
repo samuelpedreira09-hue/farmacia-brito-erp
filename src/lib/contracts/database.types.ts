@@ -23,6 +23,7 @@ import type {
   StockMovement,
   Supplier,
 } from "./entities";
+import type { LotRow, MovementRow } from "./api";
 import type {
   AppRole,
   ControlledList,
@@ -79,6 +80,10 @@ export interface Database {
     Views: {
       lot_balances: { Row: LotBalance; Relationships: [] };
       product_stock: { Row: ProductStock; Relationships: [] };
+      /** Lotes & Validade paginável: LotRow + product_active + search_text (minúsculo, sem acento-normalização). */
+      v_lot_rows: { Row: LotRow & { product_active: boolean; search_text: string }; Relationships: [] };
+      /** Extrato paginável: MovementRow + search_text. */
+      v_movement_rows: { Row: MovementRow & { search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };

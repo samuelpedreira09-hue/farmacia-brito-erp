@@ -20,7 +20,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes Vitest unitários do FEFO + integração em PGlite (importe `tests/db/harness.ts`; não altere tests/db) cobrindo: lote vencendo hoje (vendável), lote vencido (ignorado/bloqueado), saldo que ficaria negativo (falha inteira, nada gravado), dois lotes com a mesma validade (desempate determinístico), estorno (saldo volta; estornar estorno falha), venda que consome mais de um lote (movimentos por lote, soma = quantidade), shortfall. typecheck/lint/test verdes.
 - depende de: F0-03
-[F1-T2-02] [T2] [todo] Alertas + busca de produtos
+[F1-T2-02] [T2] [doing] Alertas + busca de produtos
 - contexto: `alerts.list` (expired_with_stock, expiry_critical, expiry_warning, below_min, out_of_stock; usa limiares de `settings`; severidade: expired/out_of_stock=high, critical/below_min=medium, warning=low), `products.search` (EAN exato primeiro; depois nome/princípio ativo por prefixo e por contém, case/acento-insensível no TS se preciso), `products.getByEan`. Actions em `src/server/actions/alerts.ts` e `src/server/actions/products.ts`.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes de integração em PGlite para cada tipo de alerta e para a ordem da busca; typecheck/lint/test verdes.
@@ -55,7 +55,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/lib/validators/**, tests/unit/validators/**
 - critério de aceite: testes em `tests/unit/validators/*.test.ts` com ao menos 5 casos válidos e 5 inválidos por função (incluindo string vazia, com máscara, sem máscara, todos dígitos iguais); `pnpm test`, `pnpm typecheck`, `pnpm lint` verdes. Entrega: lista de arquivos + saída dos testes.
 - depende de: F0-03
-[F1-T4-02] [T4] [doing] Seeds realistas
+[F1-T4-02] [T4] [done] Seeds realistas
 - contexto: escrever SQL puro em `supabase/seed/10_catalog.sql` e `supabase/seed/20_lots.sql` (o `00_users.sql` é do Maestro: use os IDs fixos de lá — estoquista `00000000-0000-4000-8000-000000000004` como `created_by`/`user_id`).
   - 15 laboratórios (`manufacturers`): EMS, Eurofarma, Aché, Medley, Neo Química, Germed, Cimed, Prati-Donaduzzi, Biolab, Libbs, Sanofi, Novo Nordisk, Bayer, Hypera, Teuto. CNPJ pode ser null.
   - 10 fornecedores (`suppliers`): distribuidoras fictícias com CNPJ VÁLIDO (use `isValidCnpj` de F1-T4-01 para gerar/verificar), endereço em Feira de Santana-BA ou Salvador-BA em `address` jsonb `{"logradouro","numero","bairro","cidade","uf","cep"}`.
