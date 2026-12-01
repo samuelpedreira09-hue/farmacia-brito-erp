@@ -100,7 +100,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 
 ## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
 Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Query, chaves estáveis); enquanto a action do T2 não estiver no main, use mock tipado em src/lib/ui/mocks/ com a MESMA assinatura e troque quando sair. Toda tela: loading (skeleton), vazio útil, erro com "Tentar novamente", textos pt-BR, BRL/datas via `format.ts`, prints 1366x768 + 1920x1080 + tablet em docs/screens/<ID>/.
-[F2-T3-01] [T3B] [doing] Login e sessão no shell
+[F2-T3-01] [T3B] [doing] Login e sessão no shell (review 1: falha fechada sem loader + safeNext com URL; commit de integração com feat/backend)
 - contexto: `/login` (fora do grupo (app); RHF + zod `signInInput`; Enter envia; erro inline; após login vai para `next` — SÓ se começar com "/" e não com "//" (evita open redirect; senão vai para "/")), menu do usuário na topbar (nome, papel com APP_ROLE_LABEL, Sair), shell esconde itens que o papel não usa (ex.: Balcão para estoquista) — só UX; a segurança é do banco.
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
@@ -110,7 +110,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: testes dom do formulário de produto (regra controlado↔lista, venda ≤ PMC) e do fluxo de baixa (confirmação, resultado); prints.
 - depende de: F2-T1-01
-[F2-T3-03] [T3B] [doing] Dashboard (Visão geral) (review 1: Tab entra no gráfico aria-hidden → accessibilityLayer false; subtítulo; 2 testes)
+[F2-T3-03] [T3B] [review] Dashboard (Visão geral) (APROVADO pelo T2 em 1ab7063; merge com a integração)
 - contexto: `/` com dashboard.getSummary: KPIs (KpiCard com contador animado: valor em estoque, vencendo 30/60/90, perdas do mês, rupturas), linha do tempo de vencimentos por semana (Recharts BarChart, 12 semanas, eixo dd/MM, tooltip BRL/unidades, cores dos tokens), "Ação hoje" (vencidos a retirar → /estoque/lotes?status=expired, abaixo do mínimo → /alertas, controlados pendentes → /controlados), top 10 parados (tabela compacta). Stagger só no 1º carregamento; refetch a cada 5 min.
 - arquivos permitidos: os de F2-T3-01
 - critério de aceite: teste dom do dashboard com mock (render dos 6 KPIs, timeline com 12 barras, estados loading/erro); prints claro e escuro.
