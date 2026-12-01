@@ -76,12 +76,12 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, src/proxy.ts, tests/server/**
 - critério de aceite: testes unitários do proxy (rota protegida sem sessão → redirect; /login liberado) e das actions com client mockado; typecheck/lint/test verdes.
 - depende de: F2-T1-01
-[F2-T2-02] [T2] [doing] Produtos, catálogo e dashboard
+[F2-T2-02] [T2] [review] Produtos, catálogo e dashboard (APROVADO em ab37319; merge junto com F2-T2-01/F2-T3-01)
 - contexto: `products.list` (paginação no banco, ADR-010; junte product_stock + manufacturer; filtros do contrato; `below_min`), `products.get` (produto + stock + lotes com saldo em ordem FEFO via v_lot_rows), `products.create`, `products.update` (só envia campos presentes; preço por não-admin → o banco devolve P0003 → RT_REQUIRED com a mensagem do banco), `catalog.listManufacturers`, `catalog.listSuppliers` (ativos, ordem alfabética), `dashboard.getSummary` (rpc dashboard_summary, valida com o tipo do contrato; números vêm como numeric → converta para number).
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite para list (filtros, paginação, below_min), create (controlado sem lista → VALIDATION), update de preço por estoquista → RT_REQUIRED, dashboard (shape completo); typecheck/lint/test verdes.
 - depende de: F2-T1-01
-[F2-T2-03] [T2] [todo] Importação de NF-e (XML)
+[F2-T2-03] [T2] [doing] Importação de NF-e (XML)
 - contexto: parser em `src/server/nfe/parse.ts` com fast-xml-parser (ADR-015): chave (infNFe@Id sem "NFe", 44 dígitos), ide (nNF, serie, dhEmi), emit (CNPJ, xNome, xFant, IE, fone, enderEmit → address {logradouro,numero,bairro,cidade,uf,cep}), det/prod (nItem, cProd, cEAN ou cEANTrib — "SEM GTIN" → null, xProd, NCM, qCom inteiro, vUnCom), med (cProdANVISA, vPMC), rastro (nLote, qLote, dFab, dVal). Um `det` com N `rastro` vira N itens (um por lote, quantidade = qLote). Sem rastro: lote/validade ficam vazios para a conferência preencher. Erros de XML → VALIDATION com mensagem pt-BR ("Arquivo não é uma NF-e válida", "NF-e sem itens"...). Actions: `nfe.upload` (parse → insere nfe_imports(draft, parsed com emit) + itens → sugestões: EAN exato em products, senão nome normalizado), `nfe.get`, `nfe.confirm` (rpc confirm_nfe_import), `nfe.cancel`, `nfe.list`. Duplicada (23505) → CONFLICT "Esta NF-e já foi importada".
 - arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fast-xml-parser)
 - critério de aceite: testes do parser com os XMLs de `tests/fixtures/nfe/` (F2-T4-01) cobrindo: 2 rastros no mesmo det, SEM GTIN, sem rastro, XML inválido; integração upload→confirm em PGlite; typecheck/lint/test verdes.
