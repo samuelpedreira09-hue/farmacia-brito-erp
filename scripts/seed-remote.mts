@@ -34,8 +34,8 @@ if ((count ?? 0) > 0) {
   process.exit(0);
 }
 
-const rows = async <T>(sql: string) => (await local.query<T>(sql)).rows;
-const check = <T>(r: { data: T; error: unknown }) => {
+const rows = async <T,>(sql: string) => (await local.query<T>(sql)).rows;
+const check = <T,>(r: { data: T; error: unknown }) => {
   if (r.error) throw r.error;
   return r.data;
 };
