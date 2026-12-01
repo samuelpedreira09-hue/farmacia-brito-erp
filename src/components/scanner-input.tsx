@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { m, useReducedMotion } from "motion/react";
+import { m, useReducedMotion, type Variants } from "motion/react";
 import { Barcode, CheckCircle2, XCircle } from "lucide-react";
 import { isValidEan, onlyDigits } from "@/lib/validators";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,17 @@ type FeedbackState = "idle" | "success" | "error";
 
 const SCANNER_KEY_GAP_MS = 50;
 const FEEDBACK_DURATION_MS = 1200;
+
+const SHAKE = { x: [0, -6, 6, -4, 4, 0], scale: 1, transition: { duration: 0.22 } };
+const PULSE = { scale: [1, 1.012, 1], x: 0, transition: { duration: 0.2 } };
+
+const SCANNER_VARIANTS: Variants = {
+  idle: { x: 0, scale: 1 },
+  "error-a": SHAKE,
+  "error-b": SHAKE,
+  "success-a": PULSE,
+  "success-b": PULSE,
+};
 
 export function ScannerInput({
   onScan,
@@ -116,19 +127,11 @@ export function ScannerInput({
     }
   };
 
-  const animProps = shouldReduceMotion
-    ? {}
-    : feedback === "error"
-      ? {
-          animate: { x: [0, -6, 6, -4, 4, 0] },
-          transition: { duration: 0.22 },
-        }
-      : feedback === "success"
-        ? {
-            animate: { scale: [1, 1.012, 1] },
-            transition: { duration: 0.2 },
-          }
-        : {};
+  // O mesmo <m.div> (e o mesmo <input>) vive durante toda a sessão de leitura: remontar
+  // o subtree perderia o foco e a próxima leitura do leitor USB. Para redisparar a
+  // animação em leituras seguidas, alternamos entre duas variantes idênticas (a/b).
+  const pulseSlot = pulseKey % 2 === 0 ? "a" : "b";
+  const animateVariant = shouldReduceMotion || feedback === "idle" ? "idle" : `${feedback}-${pulseSlot}`;
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -140,8 +143,9 @@ export function ScannerInput({
       </label>
 
       <m.div
-        key={pulseKey}
-        {...animProps}
+        variants={SCANNER_VARIANTS}
+        initial={false}
+        animate={animateVariant}
         data-slot="scanner-input"
         data-state={feedback}
         className={cn(
@@ -205,7 +209,10 @@ export function ScannerInput({
         <button
           type="button"
           disabled={disabled || value.trim().length === 0}
-          onClick={() => submitCode(value, "manual")}
+          onClick={() => {
+            submitCode(value, "manual");
+            inputRef.current?.focus();
+          }}
           className="shrink-0 rounded-md bg-secondary px-2.5 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Confirmar
