@@ -161,6 +161,15 @@ export interface Database {
         Args: { p_sale_id: string; p_reason: string };
         Returns: { sale: Plain<Sale>; reversals: Plain<StockMovement>[] };
       };
+      create_dispensation: {
+        Args: { p_prescription: unknown; p_lines: unknown };
+        Returns: { prescription: Plain<Prescription>; dispensation: Plain<Dispensation>; items: Plain<DispensationItem>[] };
+      };
+      finalize_dispensation: {
+        Args: { p_dispensation_id: string };
+        Returns: { dispensation: Plain<Dispensation>; sale: Plain<Sale>; movements: Plain<StockMovement>[] };
+      };
+      cancel_dispensation: { Args: { p_dispensation_id: string }; Returns: Plain<Dispensation> };
       dashboard_summary: { Args: { p_today?: string }; Returns: Plain<DashboardSummary> };
     };
     Enums: {
