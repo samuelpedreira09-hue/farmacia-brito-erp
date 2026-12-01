@@ -6,7 +6,15 @@
  * retorna INTERNAL ("Função indisponível") — nunca cai no mock. Os mocks tipados (mesma assinatura)
  * só existem no modo mock: vitrine, prints e dev sem Supabase.
  */
-import { fail, type ActionResult } from "@/lib/contracts";
+import {
+  fail,
+  type ActionResult,
+  type CreateDispensationOutput,
+  type Dispensation,
+  type FinalizeDispensationOutput,
+  type ListDispensationsOutput,
+} from "@/lib/contracts";
+import * as dispensationMocks from "./mocks/dispensation";
 import * as mocks from "./mocks/actions";
 import { mockSearchProducts } from "./mocks/products";
 
@@ -56,6 +64,11 @@ export interface ActionOutputs {
   "inventory.get": Out<InventoryActions["getInventory"]>;
   "inventory.recordCount": Out<InventoryActions["recordInventoryCount"]>;
   "inventory.close": Out<InventoryActions["closeInventory"]>;
+  // F3 (api-f3.ts): a action real vem na F3-T2-01; até lá só o mock (fora do modo mock: falha fechada).
+  "dispensation.create": CreateDispensationOutput;
+  "dispensation.finalize": FinalizeDispensationOutput;
+  "dispensation.cancel": Dispensation;
+  "dispensation.list": ListDispensationsOutput;
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -79,6 +92,10 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "stock.reverseMovement": mocks.mockReverseMovement,
   "alerts.list": mocks.mockListAlerts,
   "dashboard.getSummary": mocks.mockGetDashboardSummary,
+  "dispensation.create": dispensationMocks.mockCreateDispensation,
+  "dispensation.finalize": dispensationMocks.mockFinalizeDispensation,
+  "dispensation.cancel": dispensationMocks.mockCancelDispensation,
+  "dispensation.list": dispensationMocks.mockListDispensations,
 };
 
 const auth = () => import("@/server/actions/auth");
