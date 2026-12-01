@@ -91,7 +91,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite: venda multi-lote, controlado bloqueado (RT_REQUIRED), venda acima do saldo, cancelamento (saldo volta), cancelamento em outro dia → BUSINESS_RULE; inventário com recontagem e fechamento; typecheck/lint/test verdes.
 - depende de: F2-T2-02
-[F2-T2-06] [T2] [todo] Decisões do usuário: unidade de embalagem na NF-e e GLP-1 (ADR-018)
+[F2-T2-06] [T2] [doing] Decisões do usuário: unidade de embalagem na NF-e e GLP-1 (ADR-018)
 - contexto: (a) parser: para cada item, `units_per_package` = qTrib/qCom quando uTrib (normalizado em maiúsculas) ∈ {UN, UND, UNID, UNIDADE, FR, AMP, CP, COMP} e a divisão é inteira ≥ 1; senão 1. `quantity` continua a COMERCIAL (qCom, ou qLote quando há rastro) e `unit_cost` = vUnCom. Envie `units_per_package` em cada item do create_nfe_draft (a RPC já aceita). As sugestões (NfeItemSuggestion.item) passam a trazer o campo. (b) `nfe.confirm` repassa `units_per_package` da decisão, quando vier. (c) `planSaleLines`: bloquear também `glp1` (mesma mensagem e RT_REQUIRED); o banco já bloqueia.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: testes do parser (uTrib UN com qTrib = 12 × qCom → fator 12; uTrib CX → 1; divisão não inteira → 1); integração confirm com fator corrigido; venda de GLP-1 → RT_REQUIRED; typecheck/lint/test verdes.
