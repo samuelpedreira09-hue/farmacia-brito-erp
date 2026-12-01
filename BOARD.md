@@ -96,7 +96,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 ## F2 — T3B FRONTEND (máx. 2 em doing; ordem: 02+03, depois 01, 04, 05)
 Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Query, chaves estáveis); enquanto a action do T2 não estiver no main, use mock tipado em src/lib/ui/mocks/ com a MESMA assinatura e troque quando sair. Toda tela: loading (skeleton), vazio útil, erro com "Tentar novamente", textos pt-BR, BRL/datas via `format.ts`, prints 1366x768 + 1920x1080 + tablet em docs/screens/<ID>/.
 [F2-T3-01] [T3B] [todo] Login e sessão no shell
-- contexto: `/login` (fora do grupo (app); RHF + zod `signInInput`; Enter envia; erro inline; após login vai para `next`), menu do usuário na topbar (nome, papel com APP_ROLE_LABEL, Sair), shell esconde itens que o papel não usa (ex.: Balcão para estoquista) — só UX; a segurança é do banco.
+- contexto: `/login` (fora do grupo (app); RHF + zod `signInInput`; Enter envia; erro inline; após login vai para `next` — SÓ se começar com "/" e não com "//" (evita open redirect; senão vai para "/")), menu do usuário na topbar (nome, papel com APP_ROLE_LABEL, Sair), shell esconde itens que o papel não usa (ex.: Balcão para estoquista) — só UX; a segurança é do banco.
 - arquivos permitidos: src/app/** (exceto src/app/api), src/components/**, src/lib/ui/**, src/styles/**, tests/ui/**
 - critério de aceite: testes dom do formulário (validação, erro, submit); E2E local só se houver usuário de dev; prints.
 - depende de: F2-T2-01
