@@ -108,3 +108,66 @@ export const ACTIONS_F3 = {
   "dispensation.cancel": "src/server/actions/dispensation.ts#cancelDispensation",
   "dispensation.list": "src/server/actions/dispensation.ts#listDispensations",
 } as const;
+
+// =====================================================================
+// Relatórios (ADR-021) — rpc report_* (só leitura). Telas: /relatorios.
+// =====================================================================
+const reportRange = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((v) => v.from <= v.to, { path: ["to"], message: "A data final deve ser igual ou posterior à inicial" });
+
+export const reportAbcInput = reportRange;
+export interface AbcRow {
+  product_id: string;
+  product_name: string;
+  units: number;
+  revenue: number;
+  share: number;            // 0..1
+  cumulative_share: number; // 0..1
+  abc_class: "A" | "B" | "C";
+}
+
+export const reportTurnoverInput = reportRange;
+export interface TurnoverRow {
+  product_id: string;
+  product_name: string;
+  units_sold: number;
+  sellable_balance: number;
+  avg_daily_sales: number;
+  coverage_days: number | null; // null = sem venda no período
+  turnover: number | null;      // null = sem saldo
+}
+
+export const reportLossesInput = reportRange;
+export interface LossRow {
+  month: string; // yyyy-MM-01
+  product_id: string;
+  product_name: string;
+  type: "loss" | "expiry";
+  loss_reason_code: number | null; // LOSS_REASON_LABEL
+  units: number;
+  value: number;
+}
+
+export const reportPurchaseSuggestionInput = z.object({
+  cover_days: z.number().int().min(1).max(180).default(30),
+  history_days: z.number().int().min(7).max(365).default(90),
+});
+export interface PurchaseSuggestionRow {
+  product_id: string;
+  product_name: string;
+  sellable_balance: number;
+  min_stock: number;
+  avg_daily_sales: number;
+  suggested_quantity: number;
+  last_unit_cost: number | null;
+  supplier_id: string | null;
+  supplier_name: string | null;
+}
+
+export const ACTIONS_F3_REPORTS = {
+  "reports.abc": "src/server/actions/reports.ts#reportAbc",
+  "reports.turnover": "src/server/actions/reports.ts#reportTurnover",
+  "reports.losses": "src/server/actions/reports.ts#reportLosses",
+  "reports.purchaseSuggestion": "src/server/actions/reports.ts#reportPurchaseSuggestion",
+} as const;
