@@ -20,13 +20,19 @@ const matrix = [
   { table: "stock_movements", select: roles, insert: stock, update: denied,
     newRow: "(product_id,lot_id,type,quantity,reason) select product_id,id,'entry',1,'Matriz RLS' from lots",
     patch: "reason = reason" },
-  { table: "sales", select: roles, insert: counter, update: counter,
+  { table: "sales", select: roles, insert: denied, update: denied,
     newRow: "default values", patch: "total_amount = total_amount where sold_by = auth.uid()" },
-  { table: "prescriptions", select: counter, insert: counter, update: denied,
+  { table: "sale_items", select: roles, insert: denied, update: denied,
+    newRow: "(sale_id,product_id,quantity,unit_price) select s.id,p.id,1,1 from sales s cross join products p where s.sold_by = auth.uid()",
+    patch: "unit_price = unit_price" },
+  { table: "prescriptions", select: counter, insert: denied, update: denied,
     newRow: `${prescriptionFields} values ${prescription}`, patch: "patient_name = patient_name" },
-  { table: "dispensations", select: counter, insert: counter, update: counter,
-    newRow: "(prescription_id) select id from (values ('00000000-0000-4000-8000-000000000001'::uuid)) as fixture(id)",
+  { table: "dispensations", select: counter, insert: denied, update: denied,
+    newRow: "(prescription_id) values ('00000000-0000-4000-8000-000000000001')",
     patch: "status = status" },
+  { table: "dispensation_items", select: counter, insert: denied, update: denied,
+    newRow: "(dispensation_id,product_id,lot_id,quantity) select d.id,l.product_id,l.id,1 from dispensations d cross join lots l",
+    patch: "quantity = quantity" },
   { table: "audit_log", select: admin, insert: denied, update: denied,
     newRow: "(table_name,record_id,action) values ('products','fixture','INSERT')", patch: "table_name = table_name" },
   { table: "settings", select: roles, insert: denied, update: admin,
@@ -37,9 +43,13 @@ const matrix = [
   { table: "profiles", select: roles, insert: admin, update: roles,
     newRow: "(id,full_name) values ('00000000-0000-4000-8000-000000000002','Perfil novo')",
     patch: "full_name = full_name where id = auth.uid()" },
-  { table: "inventory_counts", select: roles, insert: stock, update: stock,
+  { table: "inventory_counts", select: roles, insert: stock, update: denied,
     newRow: "(description) values ('Contagem nova')", patch: "description = description" },
-  { table: "nfe_imports", select: stock, insert: stock, update: stock,
+  { table: "inventory_count_items", select: roles, insert: denied, update: denied,
+    newRow: "(count_id,lot_id,product_id,counted) select c.id,l.id,l.product_id,1 from inventory_counts c cross join lots l where c.description = 'Contagem nova'",
+    patch: "counted = counted" },
+  // A migração 0100 guarda UPDATE em NF-e. A política de INSERT existente ainda se aplica.
+  { table: "nfe_imports", select: stock, insert: stock, update: denied,
     newRow: "(access_key,number,series,issued_at,supplier_cnpj,parsed) values (repeat('2',44),'2','1',now(),'11222333000181','{}')",
     patch: "number = number" },
 ] as const;
@@ -53,22 +63,37 @@ beforeAll(async () => {
   const manager = users.get("admin")!;
   const { rows: [product] } = await db.query<{ id: string }>("insert into products(name) values ('Produto RLS') returning id");
   await db.query("insert into auth.users(id,email) values ('00000000-0000-4000-8000-000000000002','novo@test.local')");
-  await asUser(db, manager, async () => {
-    await db.query("select register_entry($1,'LOTE',app_today()+30,8,'Entrada RLS')", [product.id]);
-    await db.exec(`
-      insert into prescriptions(id,kind,prescriber_name,prescriber_council,prescriber_number,prescriber_uf,patient_name,prescribed_on)
-        values ('00000000-0000-4000-8000-000000000001','common','Prescritor teste','CRM','123','BA','Paciente teste',app_today());
-      insert into dispensations(prescription_id) values ('00000000-0000-4000-8000-000000000001');
-      insert into inventory_counts(description) values ('Contagem RLS');
-      insert into nfe_imports(access_key,number,series,issued_at,supplier_cnpj,parsed)
-        values (repeat('1',44),'1','1',now(),'11222333000181','{}');
-      insert into sngpc_exports(kind,period_from,period_to,filename,xml)
-        values ('movement',app_today(),app_today(),'fixture','<xml/>');
-    `);
-  });
+  await asUser(db, manager, () =>
+    db.query("select register_entry($1,'LOTE',app_today()+30,8,'Entrada RLS')", [product.id]),
+  );
+  // Fixtures de fluxos oficiais são criadas sem sessão. Os testes usam os papéis reais.
+  await db.query(`insert into prescriptions(id,kind,prescriber_name,prescriber_council,
+    prescriber_number,prescriber_uf,patient_name,prescribed_on,created_by)
+    values ('00000000-0000-4000-8000-000000000001','common','Prescritor teste','CRM','123','BA','Paciente teste',app_today(),$1)`, [manager]);
+  await db.query("insert into dispensations(prescription_id,created_by) values ('00000000-0000-4000-8000-000000000001',$1)", [manager]);
+  await db.query("insert into inventory_counts(description,started_by) values ('Contagem RLS',$1),('Contagem nova',$1)", [manager]);
+  await db.query(`insert into nfe_imports(access_key,number,series,issued_at,supplier_cnpj,parsed,created_by)
+    values (repeat('1',44),'1','1',now(),'11222333000181','{}',$1)`, [manager]);
+  await db.query(`insert into sngpc_exports(kind,period_from,period_to,filename,xml,created_by)
+    values ('movement',app_today(),app_today(),'fixture','<xml/>',$1)`, [manager]);
   for (const role of counter) {
-    await asUser(db, users.get(role)!, () => db.exec("insert into sales default values"));
+    await db.query("insert into sales(sold_by) values ($1)", [users.get(role)!]);
   }
+  await db.exec(`
+    insert into sale_items(sale_id,product_id,quantity,unit_price)
+      select s.id,p.id,1,1 from sales s cross join products p;
+    insert into dispensation_items(dispensation_id,product_id,lot_id,quantity)
+      select d.id,l.product_id,l.id,1 from dispensations d cross join lots l;
+    insert into inventory_count_items(count_id,lot_id,product_id,counted,counted_by)
+      select c.id,l.id,l.product_id,8,c.started_by from inventory_counts c cross join lots l where c.description = 'Contagem RLS';
+  `);
+});
+
+it.each(roles)("só os papéis de estoque podem cancelar uma NF-e em rascunho (%s)", async (role) => {
+  await asUser(db, users.get(role)!, async () => {
+    expect(await affectsRow("update public.nfe_imports set status = 'cancelled' where status = 'draft' returning 1"))
+      .toBe(stock.some((allowed) => allowed === role));
+  });
 });
 
 afterAll(async () => { await db?.close(); });
