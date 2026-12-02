@@ -4,7 +4,7 @@
  * Dono: Maestro.
  */
 import { z } from "zod";
-import { controlledListSchema, productClassSchema } from "./enums";
+import { controlledListSchema, productClassSchema, sngpcUnitSchema } from "./enums";
 import type { Lot, NfeImport, NfeImportItem, Product, ProductStock, Profile, Sale, SaleItem, StockMovement } from "./entities";
 import type { LotRow } from "./api";
 import { pageQuerySchema, type Page } from "./result";
@@ -79,6 +79,8 @@ const productFields = {
   min_stock: z.number().int().nonnegative().default(0),
   location_aisle: z.string().trim().max(10).optional(),
   location_shelf: z.string().trim().max(10).optional(),
+  /** Unidade SNGPC para controlado/antimicrobiano (padrão caixa no banco). ADR-020. */
+  sngpc_unit: sngpcUnitSchema.nullable().optional(),
 };
 const productRules = <T extends z.ZodType<{ classification?: string; controlled_list?: string; sale_price?: number; pmc?: number }>>(s: T) =>
   s

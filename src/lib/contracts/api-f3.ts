@@ -3,7 +3,7 @@
  * Toda action retorna ActionResult<Output>. Dono: Maestro.
  */
 import { z } from "zod";
-import { prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
+import { buyerDocumentTypeSchema, medicationUsageSchema, prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
 import type { Dispensation, DispensationItem, Prescription, Sale, StockMovement } from "./entities";
 import { pageQuerySchema, type Page } from "./result";
 
@@ -22,8 +22,17 @@ export const prescriptionInputSchema = z.object({
   patient_document: digits("CPF deve ter 11 dígitos").optional(),
   patient_birth_date: isoDate.optional(),
   patient_sex: z.enum(["F", "M"]).optional(),
+  /** Idade do paciente: obrigatória para antimicrobiano (SNGPC), com a unidade. */
+  patient_age: z.number().int().min(0).max(150).optional(),
+  patient_age_unit: z.enum(["years", "months"]).optional(),
+  usage: medicationUsageSchema.default("human"),
   buyer_name: z.string().trim().min(3).optional(),
-  buyer_document: digits("CPF do comprador deve ter 11 dígitos").optional(),
+  /** Documento do COMPRADOR (RG, CPF etc.): obrigatório para controlado, junto com tipo, órgão e UF (SNGPC). */
+  buyer_document: z.string().trim().min(3).max(20).optional(),
+  /** Tipo do documento do comprador (semântico). O código numérico do SNGPC é mapeado na exportação do XML. */
+  buyer_document_type: buyerDocumentTypeSchema.optional(),
+  buyer_document_issuer: z.string().trim().min(2).max(10).optional(),
+  buyer_document_uf: z.string().trim().regex(/^[A-Za-z]{2}$/, "UF inválida").optional(),
   prescribed_on: isoDate,
   /** Numeração da notificação (A/B). Obrigatória para listas A e B. */
   notification_number: z.string().trim().min(1).max(30).optional(),
@@ -35,7 +44,17 @@ export const prescriptionInputSchema = z.object({
 /** dispensation.create — T2 planeja FEFO por item (lotes não vencidos) e chama rpc create_dispensation. */
 export const createDispensationInput = z.object({
   prescription: prescriptionInputSchema,
-  items: z.array(z.object({ product_id: uuid, quantity: z.number().int().positive().max(999) })).min(1).max(20),
+  items: z
+    .array(
+      z.object({
+        product_id: uuid,
+        quantity: z.number().int().positive().max(999),
+        /** Obrigatório para antimicrobiano (SNGPC usoProlongado); ignore nos demais. */
+        prolonged_use: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
 });
 export type CreateDispensationInput = z.infer<typeof createDispensationInput>;
 export interface CreateDispensationOutput {
@@ -77,6 +96,7 @@ export type ListDispensationsOutput = Page<DispensationRow>;
 export const PRESCRIPTION_KIND_LABEL: Record<z.infer<typeof prescriptionKindSchema>, string> = {
   notification_a: "Notificação de Receita A (amarela)",
   notification_b: "Notificação de Receita B (azul)",
+  notification_special: "Notificação de Receita Especial (branca)",
   special_control: "Receita de Controle Especial (2 vias)",
   antimicrobial: "Receita de antimicrobiano (retenção)",
   common: "Receita simples (retida)",
