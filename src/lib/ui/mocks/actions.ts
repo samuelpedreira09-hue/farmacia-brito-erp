@@ -15,6 +15,7 @@ import {
   listProductsInput,
   ok,
   reverseMovementInput,
+  registerLotMovementInput,
   signInInput,
   updateProductInput,
   writeOffExpiredInput,
@@ -481,6 +482,45 @@ export async function mockWriteOffExpired(input: unknown): Promise<ActionResult<
       }),
     );
   return ok({ movements, skipped_rt_required: [...skippedIds] });
+}
+
+/** stock.registerLotMovement (mock): perda/ajuste por lote. Controlado/antimicrobiano: só RT e, em perda, motivo oficial. */
+export async function mockRegisterLotMovement(input: unknown): Promise<ActionResult<StockMovement>> {
+  await delay();
+  const parsed = registerLotMovementInput.safeParse(input);
+  if (!parsed.success) return validation(parsed.error);
+  const data = parsed.data;
+  const db = getMockDb();
+  const lot = db.lots.find((l) => l.id === data.lot_id);
+  if (!lot) return fail("NOT_FOUND", "Lote não encontrado.");
+  const product = db.products.find((p) => p.id === lot.product_id)!;
+  const restricted = product.classification === "controlled" || product.classification === "antimicrobial";
+  if (restricted && data.type === "loss" && data.loss_reason_code === undefined) {
+    return fail("BUSINESS_RULE", "Perda de controlado/antimicrobiano exige o motivo oficial (SNGPC).");
+  }
+  if (restricted && mockRole !== "pharmacist") {
+    return fail("RT_REQUIRED", "Movimentação de controlado/antimicrobiano exige o farmacêutico RT.");
+  }
+  if (lotBalance(db, lot.id) + data.quantity < 0) return fail("BUSINESS_RULE", "Saldo do lote ficaria negativo.");
+  const mv: StockMovement = {
+    id: db.nextMovementId++,
+    lot_id: lot.id,
+    product_id: lot.product_id,
+    type: data.type,
+    quantity: data.quantity,
+    reason: data.reason,
+    user_id: ROLE_USER[mockRole].id,
+    occurred_at: new Date().toISOString(),
+    sale_id: null,
+    dispensation_id: null,
+    nfe_import_id: null,
+    inventory_count_id: null,
+    transfer_group: null,
+    reverses_movement_id: null,
+    loss_reason_code: data.loss_reason_code ?? null,
+  };
+  db.movements.push(mv);
+  return ok(mv);
 }
 
 export async function mockReverseMovement(input: unknown): Promise<ActionResult<StockMovement>> {

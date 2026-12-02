@@ -63,3 +63,9 @@ describe("relatórios (ADR-021)", () => {
     expect(c.suggested_quantity).toBe(22);
   });
 });
+
+describe("sugestão de compra: papel no banco", () => {
+  it("balconista recebe erro de permissão também na RPC direta", async () => {
+    await expect(asUser(db, clerk, () => db.query("select * from report_purchase_suggestion(30, 90)"))).rejects.toThrow(/não tem acesso/);
+  });
+});

@@ -15,6 +15,7 @@ import { BadgeClasse } from "@/components/badge-classe";
 import { BadgeValidade } from "@/components/badge-validade";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
+import { LossDialog } from "./loss-dialog";
 import { Button } from "@/components/ui/button";
 import { errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
@@ -68,6 +69,7 @@ export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
   const rows = movements.data?.rows ?? [];
   const totalMovements = movements.data?.total ?? 0;
   const lot: LotRow | null | undefined = detail.data;
+  const [lossOpen, setLossOpen] = useState(false);
 
   return (
     <Drawer
@@ -95,6 +97,14 @@ export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
             </div>
           ) : (
           <>
+          {lot.balance > 0 && (
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" className="h-9" onClick={() => setLossOpen(true)}>
+                Registrar perda
+              </Button>
+            </div>
+          )}
+          <LossDialog lot={lot} open={lossOpen} onOpenChange={setLossOpen} />
           <dl className="grid grid-cols-2 gap-3 text-sm" data-slot="lot-detail">
             <div>
               <dt className="text-xs text-muted-foreground">Validade</dt>

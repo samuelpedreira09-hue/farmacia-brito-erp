@@ -19,7 +19,7 @@ import {
   type Prescription,
 } from "@/lib/contracts";
 import { addDaysIsoUtc } from "../date-math";
-import { needsNotification, requiredKinds, validityDays } from "../prescription-rules";
+import { hasAntimicrobial, hasControlled, needsNotification, requiredKinds, validityDays } from "../prescription-rules";
 import { getMockRole } from "./actions";
 import { getMockDb, lotBalance, userName } from "./store";
 
@@ -30,7 +30,7 @@ const ROLE_USER_ID = {
   stock_keeper: "00000000-0000-4000-8000-000000000004",
 } as const;
 
-const COUNCIL_TITLE = { CRM: "Dr(a).", CRO: "Dr(a).", CRMV: "Dr(a).", COREN: "", CRF: "", OTHER: "" } as const;
+const COUNCIL_TITLE = { CRM: "Dr(a).", CRO: "Dr(a).", CRMV: "Dr(a).", COREN: "", CRF: "", RMS: "" } as const;
 
 interface Stored {
   prescription: Prescription;
@@ -100,6 +100,9 @@ export async function mockCreateDispensation(input: unknown): Promise<ActionResu
     if (!kinds.includes(pin.kind)) {
       return fail("BUSINESS_RULE", `Tipo de receita incompatível com ${product.name} (${product.controlled_list ?? product.classification}).`);
     }
+    if (product.classification === "antimicrobial" && it.prolonged_use === undefined) {
+      return fail("BUSINESS_RULE", `Informe se o uso de ${product.name} é prolongado (SNGPC).`);
+    }
     ruleItems.push(product);
     // FEFO: lotes não vencidos com saldo.
     let missing = it.quantity;
@@ -109,13 +112,32 @@ export async function mockCreateDispensation(input: unknown): Promise<ActionResu
     for (const lot of lots) {
       if (missing === 0) break;
       const take = Math.min(missing, lotBalance(db, lot.id));
-      lines.push({ id: uuidFor("81000000", seq * 100 + lines.length), dispensation_id: dispensationId, product_id: product.id, lot_id: lot.id, quantity: take });
+      lines.push({
+        id: uuidFor("81000000", seq * 100 + lines.length),
+        dispensation_id: dispensationId,
+        product_id: product.id,
+        lot_id: lot.id,
+        quantity: take,
+        prolonged_use: product.classification === "antimicrobial" ? (it.prolonged_use ?? null) : null,
+      });
       missing -= take;
     }
     if (missing > 0) return fail("INSUFFICIENT_STOCK", `Saldo insuficiente para ${product.name}.`);
   }
   if (needsNotification(ruleItems) && (!pin.patient_document || !pin.notification_number)) {
     return fail("BUSINESS_RULE", "Listas A e B exigem documento do paciente e número da notificação.");
+  }
+  if (hasControlled(ruleItems) && (!pin.buyer_name || !pin.buyer_document || !pin.buyer_document_type || !pin.buyer_document_issuer || !pin.buyer_document_uf)) {
+    return fail("BUSINESS_RULE", "Controlado exige os dados do comprador: nome, tipo, número, órgão expedidor e UF do documento.");
+  }
+  if (hasAntimicrobial(ruleItems) && (pin.patient_age === undefined || !pin.patient_sex)) {
+    return fail("BUSINESS_RULE", "Antimicrobiano exige idade e sexo do paciente.");
+  }
+  if (hasControlled(ruleItems) && pin.usage === "human" && !["CRO", "CRF", "CRM", "RMS"].includes(pin.prescriber_council)) {
+    return fail("BUSINESS_RULE", "Para controlado de uso humano, o conselho do prescritor deve ser CRM, CRO, CRF ou RMS.");
+  }
+  if (pin.usage === "veterinary" && pin.prescriber_council !== "CRMV") {
+    return fail("BUSINESS_RULE", "Uso veterinário exige prescritor com CRMV.");
   }
 
   const userId = ROLE_USER_ID[getMockRole()];
@@ -130,8 +152,14 @@ export async function mockCreateDispensation(input: unknown): Promise<ActionResu
     patient_document: pin.patient_document ?? null,
     patient_birth_date: pin.patient_birth_date ?? null,
     patient_sex: pin.patient_sex ?? null,
+    patient_age: pin.patient_age ?? null,
+    patient_age_unit: pin.patient_age_unit ?? null,
+    usage: pin.usage,
     buyer_name: pin.buyer_name ?? null,
     buyer_document: pin.buyer_document ?? null,
+    buyer_document_type: pin.buyer_document_type ?? null,
+    buyer_document_issuer: pin.buyer_document_issuer ?? null,
+    buyer_document_uf: pin.buyer_document_uf?.toUpperCase() ?? null,
     prescribed_on: pin.prescribed_on,
     notification_number: pin.notification_number ?? null,
     is_electronic: pin.is_electronic,

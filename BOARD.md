@@ -12,7 +12,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 - Next 16: confira APIs em `node_modules/next/dist/docs/` antes de usar (ex.: `middleware` virou `proxy`).
 
 ## Estado do Maestro (para retomar em sessão nova) — atualizado 01/12/2026
-- **Supabase real:** projeto `farmacia-brito-erp`, ref `pldblxsfpgajaulqtkwo` (sa-east-1). Migrações aplicadas via MCP: 0100–0700 e 20261202000100/0200/0300 + 20261203000100 (TODAS as de `supabase/migrations`). Seed carregado (200 produtos, 401 lotes) com `scripts/seed-remote.mts`. 4 usuários de dev (ADR-016); as senhas estão com o usuário, NÃO no repo. A cada migração nova: aplicar no projeto, rodar advisors (security + performance) e conferir os tipos gerados (ADR-013).
+- **Supabase real:** projeto `farmacia-brito-erp`, ref `pldblxsfpgajaulqtkwo` (sa-east-1). Migrações aplicadas via MCP: 0100–0700 e 20261202000100/0200/0300 + 20261203000100/0200/0250/0300/0400/0500 (TODAS as de `supabase/migrations`). Seed carregado (200 produtos, 401 lotes) com `scripts/seed-remote.mts`. 4 usuários de dev (ADR-016); as senhas estão com o usuário, NÃO no repo. A cada migração nova: aplicar no projeto, rodar advisors (security + performance) e conferir os tipos gerados (ADR-013).
 - **Integração da F2 FEITA:** merge f35d1c9 (backend inteiro + login + Dashboard + registry real). E2E com login real verde (f936362), rodando com E2E_EMAIL/E2E_PASSWORD da conta estoque@.
 - **Depois do merge:** o T3B segue com F2-T3-02 (dados reais), depois F2-T3-04 (Entradas/NF-e com units_per_package, ADR-018) e F2-T3-05 (Balcão com bloqueio de controlado/antimicrobiano/GLP-1 + Inventário). O T2 faz os reviews (F2-T2-05). O T4 está livre.
 - **Cotas:** o T3 (Antigravity) volta por volta de 08/12 (aí o frontend pode voltar a ele). O Codex (T2) tem limite de 5 h e estoura com frequência. O T4 usa DeepSeek grátis.
@@ -157,12 +157,12 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 ## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
 [F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
 [F3-T1-02] [T1] [doing] SNGPC: modelo (ADR-020) na branch feat/sngpc-model (a97fc24; aplica no Supabase junto com o merge); próximos: XML de exportação (mapeamento st_TipoDocumento pendente do XSD oficial), Relatórios, Usuários/permissões, Auditoria
-[F3-T2-02] [T2] [review] (APROVADO; commit autorizado sem typecheck isolado — 2 erros OTHER da F3-T3-02) Adaptar o backend ao modelo SNGPC (ADR-020)
+[F3-T2-02] [T2] [done] Adaptar o backend ao modelo SNGPC — no main (merge f229e9d)
 - contexto: faça `git merge feat/sngpc-model` (a97fc24, branch do Maestro). Ajuste: (a) tests/server/dispensation.integration.test.ts e as fixtures para os campos novos (controlado → comprador completo: buyer_name, buyer_document, buyer_document_type semântico, buyer_document_issuer, buyer_document_uf; antimicrobiano → patient_age + patient_age_unit + patient_sex e prolonged_use por item; conselho RMS no lugar de OTHER); (b) `dispensation.create` repassa prolonged_use de cada item em p_lines; (c) `stock.registerLotMovement` e `stock.consumeFefo` repassam loss_reason_code; perda de controlado/antimicrobiano sem motivo → BUSINESS_RULE com a mensagem do banco; (d) `products.*` aceitam/retornam sngpc_unit.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: suíte completa verde NA BRANCH feat/backend com a feat/sngpc-model mesclada; testes novos para comprador obrigatório (controlado), idade/sexo (antimicrobiano), loss_reason_code.
 - depende de: feat/sngpc-model (a97fc24)
-[F3-T3-02] [T3B] [todo] Formulário da receita com os campos do SNGPC (ADR-020)
+[F3-T3-02] [T3B] [done] (no main, merge f229e9d) Formulário da receita com os campos do SNGPC (ADR-020)
 - contexto: faça `git merge feat/sngpc-model`. (a) Troque OTHER → RMS (conselho) no formulário e no mock; inclua o tipo "Notificação de Receita Especial" (notification_special, lista C2) nas regras espelhadas (prescription-rules.ts: C2 → notification_special). (b) Seção Receita: "Uso" humano/veterinário (padrão humano; veterinário exige CRMV). (c) Seção Paciente: idade + unidade (anos/meses), obrigatórias com sexo quando houver antimicrobiano. (d) Seção Comprador: OBRIGATÓRIA quando houver controlado: nome, tipo do documento (BUYER_DOCUMENT_TYPE_LABEL), número (texto, não só CPF), órgão expedidor, UF. (e) Item de antimicrobiano: "Uso prolongado?" Sim/Não obrigatório. (f) Conselho: para controlado de uso humano, ofereça só CRM/CRO/CRF/RMS. (g) Perda de controlado/antimicrobiano (onde a UI lança perda) exige o motivo oficial (LOSS_REASON_LABEL). (h) Cadastro de produto: campo "Unidade SNGPC" (caixa/frasco) para controlado/antimicrobiano. Mensagens do banco em pt-BR.
 - arquivos permitidos: src/app/**, src/components/**, src/lib/ui/**, tests/ui/**
 - critério de aceite: testes dom para cada regra acima; suíte verde NA BRANCH feat/frontend com feat/sngpc-model + feat/backend (depois da F3-T2-02) mescladas.
@@ -186,6 +186,17 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/(app)/relatorios/**, src/components/reports/**, src/lib/ui/mocks/reports.ts, src/lib/ui/api.ts (só MOCKS/tipos de reports.*), tests/ui/reports*.test.tsx
 - critério de aceite: testes dom (ABC: classes e % acumulado; período inválido bloqueia; sugestão: CSV com BOM e ;; estados loading/erro); typecheck/lint/test com exit 0 (a branch base ainda tem 2 erros de OTHER em new-dispensation.tsx/mocks/dispensation.ts que o T3B corrige; não mexa neles; reporte só se surgirem erros NOVOS).
 - depende de: contrato 638566b
+[F3-T2-03] [T2] [review] Actions dos relatórios (APROVADO em 4891f39; merge junto com as telas do T4)
+[F3-T2-04] [T2] [todo] Actions de Auditoria e Usuários
+- contexto: contrato no fim de api-f3.ts (ACTIONS_F3_ADMIN), ADR-022, migrações 0600/0700 (no main e no Supabase). `audit.list` (v_audit_rows, paginação no banco, filtros tables/actions/changed_by/record_id/from/to; q via search_text; só admin → os demais FORBIDDEN). `users.list` (v_user_rows; só admin), `users.update` (profiles; repasse da mensagem do banco para "último gerente"; papel/ativo só admin → trigger), `users.invite`: cria pelo Supabase Auth Admin (`auth.admin.inviteUserByEmail`) com um client de servidor que usa `process.env.SUPABASE_SECRET_KEY` (arquivo novo src/server/supabase-admin.ts, `import "server-only"`; NUNCA expor ao cliente); depois insere o profile (role, full_name, crf, email). Sem a chave → INTERNAL "Convite indisponível: configure a chave secreta do Supabase no servidor." Se o insert do perfil falhar, desfaça o usuário do Auth (deleteUser) para não deixar órfão.
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite (audit.list por admin e FORBIDDEN para clerk; users.update rebaixando o último admin → BUSINESS_RULE; invite sem chave → INTERNAL; invite com client admin mockado cria perfil e desfaz em falha); suíte verde.
+- depende de: contratos 366e4e0 + tipos cfa805e
+
+- contexto: `reports.abc`, `reports.turnover`, `reports.losses`, `reports.purchaseSuggestion` em src/server/actions/reports.ts, chamando rpc report_* (migração 20261203000400, ADR-021) e validando com os schemas do contrato (api-f3.ts, fim do arquivo). numeric → number. Papéis: admin e pharmacist veem tudo; os demais também podem ler (RLS já limita), mas a sugestão de compra é para admin/pharmacist/stock_keeper → FORBIDDEN para clerk.
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite (ABC com 3 produtos; período invertido → VALIDATION; clerk na sugestão → FORBIDDEN); suíte verde.
+- depende de: contrato no main (0a72655)
 
 ## Perguntas abertas ao usuário
 - ~~Criar o projeto Supabase~~ FEITO (ADR-012)

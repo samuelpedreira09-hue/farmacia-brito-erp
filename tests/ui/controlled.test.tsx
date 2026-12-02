@@ -59,9 +59,17 @@ async function scan(user: ReturnType<typeof userEvent.setup>, ean: string) {
 async function fillCommon(user: ReturnType<typeof userEvent.setup>, overrides: Partial<Record<string, string>> = {}) {
   const v = { prescriber: "Ana Souza", number: "12345", patient: "Maria da Silva", date: br(today), ...overrides };
   await user.type(screen.getByLabelText(/^Nome do prescritor/), v.prescriber);
-  await user.type(screen.getByLabelText(/^Número/), v.number);
+  await user.type(screen.getByLabelText(/^Nº do conselho/), v.number);
   await user.type(screen.getByLabelText(/^Nome do paciente/), v.patient);
   await user.type(screen.getByLabelText(/^Data da receita/), v.date);
+}
+
+/** Comprador completo (obrigatório para controlado — SNGPC). */
+async function fillBuyer(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText(/^Nome do comprador/), "João da Silva");
+  await user.selectOptions(screen.getByLabelText(/^Tipo do documento/), "rg");
+  await user.type(screen.getByLabelText(/^Número do documento/), "1234567");
+  await user.type(screen.getByLabelText(/^Órgão expedidor/), "SSP");
 }
 
 const kindOptions = () =>
@@ -150,6 +158,7 @@ describe("Nova dispensação", () => {
     await user.clear(screen.getByLabelText(/^CPF do paciente/));
     await user.type(screen.getByLabelText(/^CPF do paciente/), "529.982.247-25");
     await user.type(screen.getByLabelText(/^Nº da notificação/), "BA-0001234");
+    await fillBuyer(user);
     await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Dispensação registrada — aguardando o farmacêutico RT"));
     expect(callAction).toHaveBeenCalledWith("dispensation.create", {
@@ -164,6 +173,12 @@ describe("Nova dispensação", () => {
         notification_number: "BA-0001234",
         prescribed_on: today,
         is_electronic: false,
+        usage: "human",
+        buyer_name: "João da Silva",
+        buyer_document_type: "rg",
+        buyer_document: "1234567",
+        buyer_document_issuer: "SSP",
+        buyer_document_uf: "BA",
       }),
       items: [{ product_id: CATALOG["7896226500126"]!.id, quantity: 1 }],
     });
@@ -200,6 +215,7 @@ describe("Nova dispensação", () => {
     await scan(user, "7891000000014");
     await waitFor(() => expect(screen.getByLabelText(/^Tipo de receita/)).toHaveValue("special_control"));
     await fillCommon(user);
+    await fillBuyer(user);
     const submit = screen.getByRole("button", { name: "Registrar dispensação" });
     act(() => {
       fireEvent.click(submit);
@@ -251,9 +267,102 @@ describe("Nova dispensação — limites do contrato", () => {
     await scan(user, "7891000000014");
     await waitFor(() => expect(screen.getByLabelText(/^Tipo de receita/)).toHaveValue("special_control"));
     await fillCommon(user);
+    await fillBuyer(user);
     await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
     expect(await screen.findByText("Item inválido: Fenobarbital 100mg. Remova e leia o produto de novo.")).toBeInTheDocument();
     expect(callAction).not.toHaveBeenCalledWith("dispensation.create", expect.anything());
+  });
+});
+
+describe("Nova dispensação — campos SNGPC (ADR-020)", () => {
+  const councilOptions = () => within(screen.getByLabelText(/^Conselho/)).getAllByRole("option").map((o) => o.getAttribute("value"));
+
+  it("C2 (retinoide) exige Notificação de Receita Especial", async () => {
+    expect(requiredKinds("controlled", "C2")).toEqual(["notification_special"]);
+    const user = userEvent.setup();
+    callAction.mockImplementation(async (name, input) =>
+      name === "products.getByEan" && (input as { ean: string }).ean === "7891000000021"
+        ? { ok: true, data: product("7891000000021", "Isotretinoína 20mg", "controlled", "C2") }
+        : { ok: false, error: { code: "INTERNAL", message: "x" } },
+    );
+    wrap(<NewDispensation />);
+    await scan(user, "7891000000021");
+    await waitFor(() => expect(screen.getByLabelText(/^Tipo de receita/)).toHaveValue("notification_special"));
+    expect(kindOptions()).toEqual(["Notificação de Receita Especial (branca)"]);
+  });
+
+  it("conselho: controlado humano → só CRM/CRO/CRF/RMS; veterinário → só CRMV", async () => {
+    const user = userEvent.setup();
+    wrap(<NewDispensation />);
+    expect(councilOptions()).toEqual(["CRM", "CRO", "CRMV", "COREN", "CRF", "RMS"]);
+    await scan(user, "7891000000014"); // C1
+    await waitFor(() => expect(councilOptions()).toEqual(["CRM", "CRO", "CRF", "RMS"]));
+    expect(screen.getByRole("option", { name: "RMS (Reg. Ministério da Saúde)" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/^Uso/), "veterinary");
+    await waitFor(() => expect(councilOptions()).toEqual(["CRMV"]));
+    expect(screen.getByLabelText(/^Conselho/)).toHaveValue("CRMV");
+    expect(screen.getByText("Veterinário exige prescritor com CRMV")).toBeInTheDocument();
+  });
+
+  it("controlado exige o comprador completo (nome, tipo, número, órgão, UF)", async () => {
+    const user = userEvent.setup();
+    wrap(<NewDispensation />);
+    await scan(user, "7891000000014");
+    await waitFor(() => expect(screen.getByLabelText(/^Tipo de receita/)).toHaveValue("special_control"));
+    expect(screen.getByText("Comprador (obrigatório para controlado)")).toBeInTheDocument();
+    await fillCommon(user);
+    await user.clear(screen.getByLabelText(/^UF do documento/));
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    expect(await screen.findByText("Controlado exige o nome do comprador")).toBeInTheDocument();
+    expect(screen.getByText("Informe o tipo do documento")).toBeInTheDocument();
+    expect(screen.getByText("Informe o número do documento")).toBeInTheDocument();
+    expect(screen.getByText("Informe o órgão expedidor")).toBeInTheDocument();
+    expect(screen.getByText("Informe a UF do documento")).toBeInTheDocument();
+    expect(callAction).not.toHaveBeenCalledWith("dispensation.create", expect.anything());
+
+    // Tipo CPF valida o dígito.
+    await user.type(screen.getByLabelText(/^Nome do comprador/), "João da Silva");
+    await user.selectOptions(screen.getByLabelText(/^Tipo do documento/), "cpf");
+    await user.type(screen.getByLabelText(/^Número do documento/), "111.111.111-11");
+    await user.type(screen.getByLabelText(/^Órgão expedidor/), "RFB");
+    await user.type(screen.getByLabelText(/^UF do documento/), "BA");
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    expect(await screen.findByText("CPF do comprador inválido")).toBeInTheDocument();
+  });
+
+  it("antimicrobiano exige idade + sexo do paciente e 'Uso prolongado?' por item", async () => {
+    const user = userEvent.setup();
+    wrap(<NewDispensation />);
+    await scan(user, "7896004712345");
+    await screen.findByRole("list", { name: "Itens da dispensação" });
+    await user.selectOptions(screen.getByLabelText(/^Tipo de receita/), "antimicrobial");
+    await fillCommon(user);
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    expect(await screen.findByText("Antimicrobiano exige a idade do paciente")).toBeInTheDocument();
+    expect(screen.getByText("Antimicrobiano exige o sexo do paciente")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Idade/), "34");
+    await user.selectOptions(screen.getByLabelText(/^Sexo/), "F");
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    expect(await screen.findByText("Informe se o uso de Amoxicilina 500mg é prolongado.")).toBeInTheDocument();
+    expect(callAction).not.toHaveBeenCalledWith("dispensation.create", expect.anything());
+
+    await user.click(screen.getByRole("radio", { name: "Uso prolongado de Amoxicilina 500mg: Não" }));
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    expect(callAction).toHaveBeenCalledWith("dispensation.create", {
+      prescription: expect.objectContaining({ kind: "antimicrobial", usage: "human", patient_age: 34, patient_age_unit: "years", patient_sex: "F" }),
+      items: [{ product_id: CATALOG["7896004712345"]!.id, quantity: 1, prolonged_use: false }],
+    });
+  });
+
+  it("GLP-1 não pede comprador nem uso prolongado", async () => {
+    const user = userEvent.setup();
+    wrap(<NewDispensation />);
+    await scan(user, "7897705201237");
+    await screen.findByRole("list", { name: "Itens da dispensação" });
+    expect(screen.getByText("Comprador (opcional)")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Uso prolongado/ })).not.toBeInTheDocument();
   });
 });
 

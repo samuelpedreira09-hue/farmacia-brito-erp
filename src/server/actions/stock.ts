@@ -28,7 +28,7 @@ export async function consumeFefo(input: unknown) {
     if (plan.shortfall > 0) throw new ActionError("INSUFFICIENT_STOCK");
     const movements = await registerMovements(db, plan.allocations.map((lot) => ({
       lot_id: lot.lot_id, product_id: data.product_id, quantity: -lot.quantity,
-      type: data.type, reason: data.reason, sale_id: data.sale_id,
+      type: data.type, reason: data.reason, sale_id: data.sale_id, loss_reason_code: data.loss_reason_code,
     })));
     return { movements };
   });
