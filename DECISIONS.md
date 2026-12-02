@@ -152,3 +152,4 @@ Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_code
 
 - Dependência aprovada (ADR-023): `fflate` para montar o .zip do SNGPC no servidor (pure JS, sem nativo). ISO-8859-1: converter o texto caractere a caractere (code point ≤ 255; fora disso, transliterar ou recusar com aviso).
 - Contrato (02/12, pedido do T2): `GenerateSngpcOutput` e `GetSngpcXmlOutput` trazem `zip_base64` (o .zip é montado no servidor com fflate; não é gravado; é recalculado a partir do XML guardado). Transferência sem a NF correspondente no modelo sai com aviso (warnings), nunca com dados inventados.
+- Migração 0900 (02/12): `lots.invoice_date` + `register_entry(..., p_invoice_date)`; a view `v_sngpc_movements` ganha `invoice_issued_on` (date, fuso da farmácia: NF-e importada ou data da entrada manual). Use `invoice_issued_on` para dataNotaFiscal: converter date→timestamptz desloca o dia em UTC-3 (bug pego no teste).

@@ -109,6 +109,7 @@ export const lotSchema = z.object({
   supplier_id: uuid.nullable(),
   nfe_import_id: uuid.nullable(),
   invoice_number: z.string().nullable(),
+  invoice_date: isoDate.nullable().optional(),
   unit_cost: money.nullable(),
   created_by: uuid,
   created_at: isoDateTime,

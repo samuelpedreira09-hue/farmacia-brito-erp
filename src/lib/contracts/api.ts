@@ -33,6 +33,8 @@ export const registerEntryInput = z
     unit_cost: z.number().nonnegative().optional(),
     supplier_id: uuid.optional(),
     invoice_number: z.string().trim().max(20).optional(),
+    /** Data de emissão da NF (dd/mm/aaaa na UI). Necessária para o SNGPC em entrada de controlado/antimicrobiano. */
+    invoice_date: isoDate.optional(),
     reason: reason.default("Entrada de mercadoria"),
   })
   .refine((v) => !v.manufactured_on || v.manufactured_on <= v.expires_on, {
