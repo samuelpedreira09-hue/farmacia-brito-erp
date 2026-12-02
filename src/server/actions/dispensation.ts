@@ -3,12 +3,23 @@
 import { cancelDispensationInput, createDispensationInput, finalizeDispensationInput, listDispensationsInput } from "@/lib/contracts";
 import { fetchDispensationPage } from "../dispensation/list";
 import { loadOrderStock, planOrderLines } from "../stock/order";
-import { required, runAction, unwrap } from "./run-action";
+import { ActionError, required, runAction, unwrap } from "./run-action";
 
 export async function createDispensation(input: unknown) {
   return runAction(createDispensationInput, input, async (db, { prescription, items }) => {
     const { products, lots, today } = await loadOrderStock(db, items);
-    const lines = planOrderLines(items, products, lots, today, "dispensation");
+    const antimicrobialIds = new Set(products.filter(({ classification }) => classification === "antimicrobial").map(({ id }) => id));
+    const prolongedUse = new Map<string, boolean | undefined>();
+    for (const item of items) {
+      if (!antimicrobialIds.has(item.product_id)) continue;
+      if (prolongedUse.has(item.product_id) && prolongedUse.get(item.product_id) !== item.prolonged_use) {
+        throw new ActionError("BUSINESS_RULE", "Informe o mesmo uso prolongado para itens do mesmo antimicrobiano.");
+      }
+      prolongedUse.set(item.product_id, item.prolonged_use);
+    }
+    const lines = planOrderLines(items, products, lots, today, "dispensation").map((line) => ({
+      ...line, prolonged_use: prolongedUse.get(line.product_id),
+    }));
     return required(await unwrap(db.rpc("create_dispensation", { p_prescription: prescription, p_lines: lines })));
   });
 }

@@ -3,7 +3,7 @@ import { unwrap, required, type DbClient } from "../actions/run-action";
 import { readPages } from "../read-pages";
 
 type Movement = Pick<StockMovement, "lot_id" | "product_id" | "type" | "quantity" | "reason"> &
-  Partial<Pick<StockMovement, "sale_id" | "dispensation_id" | "nfe_import_id" | "inventory_count_id" | "transfer_group" | "reverses_movement_id">>;
+  Partial<Pick<StockMovement, "sale_id" | "dispensation_id" | "nfe_import_id" | "inventory_count_id" | "transfer_group" | "reverses_movement_id" | "loss_reason_code">>;
 
 export function registerMovements(db: DbClient, movements: Movement[]) {
   return unwrap(db.rpc("register_movements", { p_movements: movements })).then(required);

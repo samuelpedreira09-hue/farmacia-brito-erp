@@ -2,7 +2,7 @@ import type { GetProductOutput } from "@/lib/contracts";
 import { required, unwrap, type DbClient } from "../actions/run-action";
 import { readPages } from "../read-pages";
 
-export const productColumns = "id,ean,name,active_ingredient,manufacturer_id,presentation,anvisa_registry,ncm,classification,controlled_list,cost_price,sale_price,pmc,min_stock,location_aisle,location_shelf,active,created_at,updated_at";
+export const productColumns = "id,ean,name,active_ingredient,manufacturer_id,presentation,anvisa_registry,ncm,classification,controlled_list,sngpc_unit,cost_price,sale_price,pmc,min_stock,location_aisle,location_shelf,active,created_at,updated_at";
 
 export async function fetchProductDetail(db: DbClient, id: string): Promise<GetProductOutput> {
   const product = required(await unwrap(db.from("products").select(productColumns).eq("id", id).maybeSingle()));
