@@ -151,3 +151,4 @@ Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_code
 - Codificação: o XML é gerado como texto e convertido para ISO-8859-1 na hora do download. O .zip é montado no servidor com uma dependência a aprovar (ADR à parte) ou no navegador; decidir na implementação (perguntar ao Maestro).
 
 - Dependência aprovada (ADR-023): `fflate` para montar o .zip do SNGPC no servidor (pure JS, sem nativo). ISO-8859-1: converter o texto caractere a caractere (code point ≤ 255; fora disso, transliterar ou recusar com aviso).
+- Contrato (02/12, pedido do T2): `GenerateSngpcOutput` e `GetSngpcXmlOutput` trazem `zip_base64` (o .zip é montado no servidor com fflate; não é gravado; é recalculado a partir do XML guardado). Transferência sem a NF correspondente no modelo sai com aviso (warnings), nunca com dados inventados.

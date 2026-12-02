@@ -292,7 +292,9 @@ export interface SngpcExportRow {
 }
 export interface GenerateSngpcOutput {
   export: SngpcExportRow;
-  xml: string;          // conteúdo para download (o .zip é montado no navegador ou no servidor; ver ADR-023)
+  xml: string;          // XML em texto (para conferência na tela)
+  /** .zip (ISO-8859-1 dentro) pronto para envio à Anvisa, em base64; o navegador baixa como `${filename}.zip`. */
+  zip_base64: string;
   warnings: string[];   // ex.: "3 ajustes de inventário de controlados não entram no XML de movimentação"
 }
 
@@ -302,7 +304,12 @@ export const generateSngpcInventoryInput = z.object({ date: isoDate });
 export const listSngpcExportsInput = pageQuerySchema.extend({ kind: z.enum(["movement", "inventory"]).optional() });
 export type ListSngpcExportsOutput = Page<SngpcExportRow>;
 
-/** sngpc.getXml — devolve o XML guardado de uma exportação (reenvio). */
+/** sngpc.getXml — devolve o XML guardado e o .zip recalculado a partir dele (reenvio). */
+export interface GetSngpcXmlOutput {
+  filename: string;
+  xml: string;
+  zip_base64: string;
+}
 export const getSngpcXmlInput = z.object({ id: uuid });
 
 /** sngpc.updateStatus — marca enviado/aceito/rejeitado (o envio à Anvisa é feito pelo RT no portal/API da Anvisa). */
