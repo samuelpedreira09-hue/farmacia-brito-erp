@@ -197,7 +197,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite (ABC com 3 produtos; período invertido → VALIDATION; clerk na sugestão → FORBIDDEN); suíte verde.
 - depende de: contrato no main (0a72655)
-[F3-T2-05] [T2] [doing] Exportação do XML do SNGPC (staged, aguardando a cota do Codex; ao voltar: commit + implementar sngpc.getSettings + usar invoice_issued_on para dataNotaFiscal + stock.registerEntry repassar invoice_date como p_invoice_date NOMEADO)
+[F3-T2-05] [T2] [done] Exportação do XML do SNGPC (no main, 93a3341)
 - contexto: ADR-023 (regras de conversão, agrupamento, estornos e avisos) + docs/sngpc/layout-v2.md + contrato ACTIONS_F3_SNGPC (api-f3.ts) + migração 0800 (no main e no Supabase). Separe: (a) src/server/sngpc/build-movement.ts e build-inventory.ts, funções PURAS (linhas de v_sngpc_movements + settings → { xml, warnings, count }), com escape XML; (b) src/server/sngpc/encode.ts: texto → bytes ISO-8859-1 + zip com fflate (dependência aprovada); (c) actions em src/server/actions/sngpc.ts (só admin/pharmacist; updateSettings só admin; generate grava em sngpc_exports; getXml devolve o XML guardado).
 - arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fflate)
 - critério de aceite: testes unitários do builder com casos de entrada por NF, venda com receita B (comprador), antimicrobiano (paciente + usoProlongado), perda com motivo, vencimento (3), par venda+estorno no período (some), ajuste de inventário (aviso), falta de código de documento (BUSINESS_RULE com a lista); teste do encode (acento em ISO-8859-1, zip abre e contém o .xml); integração em PGlite do generate; suíte verde.
