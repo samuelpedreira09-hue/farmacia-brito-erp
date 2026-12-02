@@ -130,3 +130,5 @@ Migração `20261203000400_reports.sql` (na branch feat/sngpc-model, porque usa 
 - `report_turnover(from, to)`: unidades vendidas, saldo vendável, venda média diária, cobertura (dias) e giro (vendido ÷ saldo atual, uma aproximação documentada).
 - `report_losses(from, to)`: perda + vencimento por mês, produto e motivo, valorizados pelo custo do lote (ou do cadastro).
 - `report_purchase_suggestion(cover_days=30, history_days=90)`: ceil(mínimo + média diária × cobertura − saldo vendável), só os > 0, com o fornecedor e o custo do último lote.
+
+- Lição (02/12/2026): os default privileges da 0600 não cobrem funções criadas por outro papel (ex.: via MCP). Toda função de TRIGGER nova precisa de `revoke all on function ... from public, anon, authenticated` na própria migração (0500 corrigiu as duas da F3) e de uma checagem em tests/db/grants.test.ts.

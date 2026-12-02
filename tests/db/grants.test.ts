@@ -40,3 +40,14 @@ describe("permissões endurecidas (ADR-012)", () => {
     expect(await fn("authenticated", "public.register_movements(jsonb)")).toBe(true);
   });
 });
+
+describe("funções de trigger da F3 (ADR-020)", () => {
+  it("não são executáveis por anon nem authenticated", async () => {
+    for (const sig of ["public.stock_movements_loss_reason_guard()", "public.products_sngpc_unit_default()"]) {
+      for (const role of ["anon", "authenticated"]) {
+        const { rows } = await db.query<{ ok: boolean }>("select has_function_privilege($1, $2, 'EXECUTE') as ok", [role, sig]);
+        expect(rows[0]!.ok).toBe(false);
+      }
+    }
+  });
+});
