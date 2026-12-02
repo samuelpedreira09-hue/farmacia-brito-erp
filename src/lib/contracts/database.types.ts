@@ -25,7 +25,7 @@ import type {
 } from "./entities";
 import type { DashboardSummary, LotRow, MovementRow } from "./api";
 import type { ProductRow } from "./api-f2";
-import type { DispensationRow } from "./api-f3";
+import type { AbcRow, AuditRow, DispensationRow, LossRow, PurchaseSuggestionRow, TurnoverRow, UserRow } from "./api-f3";
 import type {
   AppRole,
   ControlledList,
@@ -118,6 +118,10 @@ export interface Database {
       v_product_rows: { Row: Plain<ProductRow> & { manufacturer_id: string | null; search_text: string }; Relationships: [] };
       /** Fila/histórico de dispensações (sem CPF). */
       v_dispensation_rows: { Row: Plain<DispensationRow> & { pending_first: boolean; search_text: string }; Relationships: [] };
+      /** Auditoria legível (só admin, RLS). */
+      v_audit_rows: { Row: Plain<AuditRow> & { search_text: string }; Relationships: [] };
+      /** Usuários (só admin edita; RLS de profiles). */
+      v_user_rows: { Row: Plain<UserRow> & { search_text: string }; Relationships: [] };
     };
     Functions: {
       register_movements: { Args: { p_movements: unknown }; Returns: StockMovement[] };
@@ -173,6 +177,10 @@ export interface Database {
         Returns: { dispensation: Plain<Dispensation>; sale: Plain<Sale>; movements: Plain<StockMovement>[] };
       };
       cancel_dispensation: { Args: { p_dispensation_id: string }; Returns: Plain<Dispensation> };
+      report_abc: { Args: { p_from: string; p_to: string }; Returns: Plain<AbcRow>[] };
+      report_turnover: { Args: { p_from: string; p_to: string }; Returns: Plain<TurnoverRow>[] };
+      report_losses: { Args: { p_from: string; p_to: string }; Returns: Plain<LossRow>[] };
+      report_purchase_suggestion: { Args: { p_cover_days?: number; p_history_days?: number }; Returns: Plain<PurchaseSuggestionRow>[] };
       dashboard_summary: { Args: { p_today?: string }; Returns: Plain<DashboardSummary> };
     };
     Enums: {
