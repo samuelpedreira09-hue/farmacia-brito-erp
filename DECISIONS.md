@@ -149,3 +149,5 @@ Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_code
 - Fora do XML de movimentação, com aviso: `adjustment` e `inventory` de controlados (não existe operação equivalente; vão para o XML de inventário) e GLP-1 (não é SNGPC).
 - Validação: faltou CNPJ, CPF do transmissor, registro ANVISA de produto ou código de documento → BUSINESS_RULE listando tudo o que falta; nada é gravado.
 - Codificação: o XML é gerado como texto e convertido para ISO-8859-1 na hora do download. O .zip é montado no servidor com uma dependência a aprovar (ADR à parte) ou no navegador; decidir na implementação (perguntar ao Maestro).
+
+- Dependência aprovada (ADR-023): `fflate` para montar o .zip do SNGPC no servidor (pure JS, sem nativo). ISO-8859-1: converter o texto caractere a caractere (code point ≤ 255; fora disso, transliterar ou recusar com aviso).
