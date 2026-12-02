@@ -158,3 +158,15 @@ Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_code
 - Dependência aprovada: `@axe-core/playwright` (devDependency) para auditoria de acessibilidade nos E2E.
 - E2E autenticados só rodam com credenciais no ambiente (E2E_EMAIL/E2E_PASSWORD e variantes por papel); nunca no repositório.
 - Deploy (Vercel + Supabase de produção) e backup exigem confirmação do usuário antes de qualquer publicação.
+
+## ADR-025 — Performance do saldo e índices (F4) · 2026-12-02 · aceito
+- Advisors (02/12): 27 índices "não usados" (esperado; projeto sem tráfego) e 12 FKs de autoria sem índice (created_by/finalized_by/...: raramente filtradas; NÃO indexadas para não onerar escrita).
+- Saldo = soma das movimentações (ADR-005), sempre recalculado nas views. Estimativa: ~500 vendas/dia ≈ 200 mil movimentos/ano. A soma por lote usa `stock_movements_lot_idx`, e as agregações do dashboard e do catálogo varrem a tabela. Aceitável por ~1–2 anos.
+- Gatilho para mudar: dashboard ou lista de produtos acima de 500 ms em produção. Plano: tabela de cache `lot_stock(lot_id, balance)` mantida por trigger AFTER INSERT em stock_movements (no mesmo statement; não quebra "saldo nunca editado direto", porque o cache é derivado e verificável por um job que compara com a soma).
+- Deploy e backup: plano em `docs/deploy.md` (projeto Supabase de PRODUÇÃO separado, Vercel gru1, pg_dump semanal). Nada publicado sem confirmação do usuário (ADR-024).
+
+## ADR-026 — Guardas de integridade (auditoria F4-T2-01) · 2026-12-02 · aceito
+- Vendas, itens, receitas, dispensações, inventário (itens e fechamento) e confirmação de NF-e: escrita só pelas RPCs oficiais. Cada RPC pública é um wrapper que liga `app.trusted_op` (set_config local à transação) e chama a `_impl`. Triggers BEFORE recusam escrita sem o marcador (42501). Exceções: INSERT em inventory_counts e NF-e draft para cancelled. Chamar `_impl` direto não fura a regra: sem o marcador, o trigger recusa.
+- Último gerente: guarda serializada com pg_advisory_xact_lock.
+- E-mail e CRF do perfil: só gerente altera.
+- Pendente (F4, próxima migração): restringir leitura de settings (CPF do transmissor) e de v_sngpc_movements ao gerente/RT; amarrar saída de controlado/antimicrobiano/GLP-1 em stock_movements a uma dispensação finalizada.

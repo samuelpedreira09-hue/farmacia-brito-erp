@@ -203,12 +203,11 @@ describe("RLS e papéis", () => {
     const id = disp.rows[0]!.id;
     await expect(
       asUser(db, clerk, () => db.query("update dispensations set status = 'finalized' where id = $1", [id])),
-    ).rejects.toThrow(/farmacêutico RT/);
-    await asUser(db, pharmacist, () =>
-      db.query("update dispensations set status = 'finalized' where id = $1", [id]),
-    );
-    const row = await db.query<{ finalized_by: string }>("select finalized_by from dispensations where id = $1", [id]);
-    expect(row.rows[0]!.finalized_by).toBe(pharmacist);
+    ).rejects.toThrow();
+    // F4 (ADR-026): nem o RT finaliza por UPDATE direto; só pela RPC finalize_dispensation (coberta em f3-dispensation)
+    await expect(
+      asUser(db, pharmacist, () => db.query("update dispensations set status = 'finalized' where id = $1", [id])),
+    ).rejects.toThrow(/fluxo oficial/);
   });
 
   it("preço só gerente altera; ninguém se autopromove", async () => {
