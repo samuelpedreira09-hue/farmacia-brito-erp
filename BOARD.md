@@ -3,7 +3,8 @@
 Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquivos permitidos | critério de aceite | depende de`
 
 ## Estado
-- Fase atual: **F2 CONCLUÍDA** (merge 4f1bc4d + E2E d135e61). Pendências da F2: prints logados (credenciais), F2-T2-07 + Drawer por lot_id exato. **F3 em preparação** (dispensação no banco; SNGPC aguarda decisão da unidade).
+- Fase atual: **F3 CONCLUÍDA** (02/12/2026, merge eed1bb1; 463 testes; E2E 5/5). Próxima: F4 (E2E amplo, auditoria de RLS/segurança, acessibilidade, performance, deploy, backup). Pendências do usuário: SUPABASE_SECRET_KEY (convite de usuários), XSD do SNGPC (códigos de documento), credenciais para prints.
+- (histórico) F2 CONCLUÍDA (merge 4f1bc4d + E2E d135e61). Pendências da F2: prints logados (credenciais), F2-T2-07 + Drawer por lot_id exato. **F3 em preparação** (dispensação no banco; SNGPC aguarda decisão da unidade).
 - (histórico) F2 (telas operacionais). F1 concluída (merge 84196c4). Contratos da F2 no main (commit 81b0992): `src/lib/contracts/api-f2.ts` + migração `20261202000100_f2_operations.sql` (ADR-014). Supabase real: ADR-012.
 - Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend · T3 FRONTEND (Antigravity, de volta em 02/12) em C:\fb-frontend-reports (branch feat/frontend-reports) — frontend dividido para poupar tokens do Claude · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
 - Antes de começar: `git merge main` no seu worktree, depois `pnpm install`.
@@ -156,7 +157,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 
 ## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
 [F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
-[F3-T1-02] [T1] [doing] SNGPC: modelo (ADR-020) na branch feat/sngpc-model (a97fc24; aplica no Supabase junto com o merge); próximos: XML de exportação (mapeamento st_TipoDocumento pendente do XSD oficial), Relatórios, Usuários/permissões, Auditoria
+[F3-T1-02] [T1] [done] SNGPC (modelo, exportação), Relatórios, Usuários/permissões, Auditoria — contratos e migrações no main e no Supabase
 [F3-T2-02] [T2] [done] Adaptar o backend ao modelo SNGPC — no main (merge f229e9d)
 - contexto: faça `git merge feat/sngpc-model` (a97fc24, branch do Maestro). Ajuste: (a) tests/server/dispensation.integration.test.ts e as fixtures para os campos novos (controlado → comprador completo: buyer_name, buyer_document, buyer_document_type semântico, buyer_document_issuer, buyer_document_uf; antimicrobiano → patient_age + patient_age_unit + patient_sex e prolonged_use por item; conselho RMS no lugar de OTHER); (b) `dispensation.create` repassa prolonged_use de cada item em p_lines; (c) `stock.registerLotMovement` e `stock.consumeFefo` repassam loss_reason_code; perda de controlado/antimicrobiano sem motivo → BUSINESS_RULE com a mensagem do banco; (d) `products.*` aceitam/retornam sngpc_unit.
 - arquivos permitidos: src/server/**, tests/server/**
@@ -202,7 +203,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/server/**, tests/server/**, package.json/pnpm-lock.yaml (só fflate)
 - critério de aceite: testes unitários do builder com casos de entrada por NF, venda com receita B (comprador), antimicrobiano (paciente + usoProlongado), perda com motivo, vencimento (3), par venda+estorno no período (some), ajuste de inventário (aviso), falta de código de documento (BUSINESS_RULE com a lista); teste do encode (acento em ISO-8859-1, zip abre e contém o .xml); integração em PGlite do generate; suíte verde.
 - depende de: 83d6cae
-[F3-T3-04] [T4] [doing] Telas de Auditoria, Usuários e Configurações do SNGPC (review 1 em 5c4fee3: tipos do contrato, sngpc.getSettings, Data da NF na entrada manual)
+[F3-T3-04] [T4] [done] Telas de Auditoria, Usuários e Configurações do SNGPC + Data da NF (merge eed1bb1)
 - contexto: em C:\fb-frontend-reports (branch feat/frontend-reports): `git merge main` antes. Rotas em src/app/(app)/configuracoes/: `usuarios` (DataTable de users.list; filtros papel/ativo; "Convidar usuário" → formulário com inviteUserInput (CRF obrigatório para RT); editar papel/ativo/nome/CRF → users.update; mensagem do banco "último gerente" no formulário; useSingleFlight), `auditoria` (DataTable de audit.list; filtros tabela/ação/período/q; Drawer com antes × depois destacando changed_fields), `sngpc` (CPF do transmissor + códigos de documento por tipo, com BUSINESS_RULE/erros em pt-BR, via sngpc.updateSettings; ACTIONS_F3_SNGPC ainda sem action real: use mock). A página /configuracoes vira um índice com links para as três. Só admin vê usuários/auditoria (outros: "Acesso restrito ao gerente"). Registre audit.list e users.* no SERVER (já existem no main: @/server/actions/audit e @/server/actions/users) e os sngpc.* só no MOCKS. Atualize o teste do registry (ACTIONS_F3_ADMIN e ACTIONS_F3_SNGPC).
 - arquivos permitidos: src/app/(app)/configuracoes/**, src/components/admin/**, src/lib/ui/mocks/admin.ts, src/lib/ui/api.ts, tests/ui/admin*.test.tsx, tests/ui/action-registry.test.ts
 - critério de aceite: testes dom (convite com CRF obrigatório para RT; erro do último gerente aparece; auditoria mostra os campos alterados; não-admin vê acesso restrito); typecheck/lint/test exit 0.
