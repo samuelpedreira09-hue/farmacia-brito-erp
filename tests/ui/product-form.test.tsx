@@ -207,6 +207,39 @@ describe("ProductForm — números em pt-BR (criação e edição)", () => {
   });
 });
 
+describe("ProductForm — Unidade SNGPC (ADR-020)", () => {
+  it("aparece só para controlado/antimicrobiano, com caixa por padrão, e vai no envio", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: unknown, active: boolean) => Promise<void>>(async () => {});
+    renderForm(<ProductForm mode="create" role="admin" onSubmit={onSubmit} onCancel={vi.fn()} />);
+    expect(screen.queryByLabelText("Unidade SNGPC")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Nome comercial/), "Amoxicilina 875mg");
+    await user.selectOptions(screen.getByLabelText("Classificação"), "antimicrobial");
+    const unit = screen.getByLabelText("Unidade SNGPC");
+    expect(unit).toHaveValue("box");
+    await user.selectOptions(unit, "bottle");
+    await user.click(screen.getByRole("button", { name: "Cadastrar produto" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ classification: "antimicrobial", sngpc_unit: "bottle" });
+
+    await user.selectOptions(screen.getByLabelText("Classificação"), "free");
+    expect(screen.queryByLabelText("Unidade SNGPC")).not.toBeInTheDocument();
+  });
+
+  it("edição de controlado mostra a unidade gravada e manda só a troca no PATCH", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: unknown, active: boolean) => Promise<void>>(async () => {});
+    const product = { ...RIVOTRIL, sngpc_unit: "box" as const };
+    renderForm(<ProductForm mode="edit" product={product} role="pharmacist" onSubmit={onSubmit} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText("Unidade SNGPC")).toHaveValue("box");
+    await user.selectOptions(screen.getByLabelText("Unidade SNGPC"), "bottle");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(buildUpdatePatch(product, onSubmit.mock.calls[0]![0] as never, true, false)).toEqual({ id: RIVOTRIL.id, sngpc_unit: "bottle" });
+  });
+});
+
 describe("buildUpdatePatch (PATCH de products.update)", () => {
   const base = {
     ...RIVOTRIL,

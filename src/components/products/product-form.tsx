@@ -8,6 +8,8 @@ import { AlertTriangle, Loader2, Lock } from "lucide-react";
 import type { z } from "zod";
 import {
   PRODUCT_CLASS_LABEL,
+  SNGPC_UNIT_LABEL,
+  sngpcUnitSchema,
   controlledListSchema,
   createProductInput,
   productClassSchema,
@@ -69,6 +71,7 @@ const EDITABLE_FIELDS = [
   "min_stock",
   "location_aisle",
   "location_shelf",
+  "sngpc_unit",
 ] as const;
 
 /** Só admin/gerente altera preço de produto existente (o banco também barra: P0003 → RT_REQUIRED). */
@@ -95,6 +98,8 @@ function productToValues(p: Product): Partial<ProductFormValues> {
     min_stock: p.min_stock,
     location_aisle: opt(p.location_aisle),
     location_shelf: opt(p.location_shelf),
+    // O banco preenche "caixa" em controlado/antimicrobiano sem unidade (trigger): nulo = caixa, sem diff falso.
+    sngpc_unit: p.sngpc_unit ?? (p.classification === "controlled" || p.classification === "antimicrobial" ? "box" : undefined),
   };
 }
 
@@ -161,6 +166,7 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
     handleSubmit,
     control,
     setValue,
+    getValues,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
@@ -172,6 +178,8 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
 
   const classification = useWatch({ control, name: "classification" });
   const isControlled = classification === "controlled";
+  // ADR-020: controlado e antimicrobiano são escriturados no SNGPC por embalagem (caixa ou frasco).
+  const needsSngpcUnit = classification === "controlled" || classification === "antimicrobial";
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
@@ -244,6 +252,9 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
               {...register("classification", {
                 onChange: (e: { target: { value: string } }) => {
                   if (e.target.value !== "controlled") setValue("controlled_list", undefined, { shouldValidate: true });
+                  // Unidade SNGPC: caixa por padrão em controlado/antimicrobiano; some nas demais classes.
+                  const sngpc = e.target.value === "controlled" || e.target.value === "antimicrobial";
+                  setValue("sngpc_unit", sngpc ? (getValues("sngpc_unit") ?? "box") : undefined);
                 },
               })}
             >
@@ -303,6 +314,19 @@ export function ProductForm({ mode, product, role, onSubmit, onCancel }: Product
         <Field label="Prateleira" error={err("location_shelf")}>
           {(p) => <input {...p} className={inputClass} {...register("location_shelf", { setValueAs: emptyToUndefined })} />}
         </Field>
+        {needsSngpcUnit && (
+          <Field label="Unidade SNGPC" error={err("sngpc_unit")} hint="Embalagem usada na escrituração (padrão: caixa)">
+            {(p) => (
+              <select {...p} className={inputClass} {...register("sngpc_unit", { setValueAs: (v: unknown) => (v === "" || v == null ? undefined : v) })}>
+                {sngpcUnitSchema.options.map((u) => (
+                  <option key={u} value={u}>
+                    {SNGPC_UNIT_LABEL[u]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         {mode === "edit" && (
           <label className="flex min-h-10 items-center gap-2 text-sm text-foreground sm:col-span-3">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-primary" />
