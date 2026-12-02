@@ -108,15 +108,31 @@ export async function updateSngpcStatus(input: unknown) {
   });
 }
 
+async function settingsOutput(client: SngpcDb, settings: SngpcSettings): Promise<SngpcSettingsOutput> {
+  const documentTypes = await loadUsedDocumentTypes(client);
+  const missing = [...validateHeader(settings)];
+  for (const type of [...documentTypes].sort()) {
+    if (documentCode(type, settings) === null) missing.push(documentCodeIssue(type));
+  }
+  return {
+    pharmacy_cnpj: settings.pharmacy_cnpj,
+    transmitter_cpf: settings.sngpc_transmitter_cpf,
+    document_codes: settings.sngpc_document_codes ?? {},
+    missing,
+  };
+}
+
 export async function updateSngpcSettings(input: unknown) {
-  return runAction(updateSngpcSettingsInput, input, async (db, { transmitter_cpf, document_codes }, role): Promise<SngpcSettings> => {
+  return runAction(updateSngpcSettingsInput, input, async (db, { transmitter_cpf, document_codes }, role) => {
     requireAdmin(role);
     const client = sngpcClient(db);
     const patch: Partial<SngpcSettings> = {};
     if (transmitter_cpf !== undefined) patch.sngpc_transmitter_cpf = transmitter_cpf;
     if (document_codes !== undefined) patch.sngpc_document_codes = document_codes;
-    if (!Object.keys(patch).length) return loadSettings(client);
-    return required(await unwrap(client.from("settings").update(patch).eq("id", true).select(settingsColumns).single()));
+    const settings = Object.keys(patch).length
+      ? required(await unwrap(client.from("settings").update(patch).eq("id", true).select(settingsColumns).single()))
+      : await loadSettings(client);
+    return settingsOutput(client, settings);
   });
 }
 
@@ -124,16 +140,6 @@ export async function getSngpcSettings(input: unknown = {}) {
   return runAction(z.object({}), input, async (db, _, role): Promise<SngpcSettingsOutput> => {
     requireExportRole(role);
     const client = sngpcClient(db);
-    const [settings, documentTypes] = await Promise.all([loadSettings(client), loadUsedDocumentTypes(client)]);
-    const missing = [...validateHeader(settings)];
-    for (const type of [...documentTypes].sort()) {
-      if (documentCode(type, settings) === null) missing.push(documentCodeIssue(type));
-    }
-    return {
-      pharmacy_cnpj: settings.pharmacy_cnpj,
-      transmitter_cpf: settings.sngpc_transmitter_cpf,
-      document_codes: settings.sngpc_document_codes ?? {},
-      missing,
-    };
+    return settingsOutput(client, await loadSettings(client));
   });
 }
