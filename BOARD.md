@@ -5,7 +5,7 @@ Formato: `[ID] [AGENTE] [todo|doing|review|done] título` / `- contexto | arquiv
 ## Estado
 - Fase atual: **F2 CONCLUÍDA** (merge 4f1bc4d + E2E d135e61). Pendências da F2: prints logados (credenciais), F2-T2-07 + Drawer por lot_id exato. **F3 em preparação** (dispensação no banco; SNGPC aguarda decisão da unidade).
 - (histórico) F2 (telas operacionais). F1 concluída (merge 84196c4). Contratos da F2 no main (commit 81b0992): `src/lib/contracts/api-f2.ts` + migração `20261202000100_f2_operations.sql` (ADR-014). Supabase real: ADR-012.
-- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend — substitui o T3 FRONTEND (Antigravity), sem cota até ~08/12/2026 (fica parado no canvas) · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
+- Agentes: T2 BACKEND (Codex) em C:\fb-backend · T3B FRONTEND (Claude Code) em C:\fb-frontend · T3 FRONTEND (Antigravity, de volta em 02/12) em C:\fb-frontend-reports (branch feat/frontend-reports) — frontend dividido para poupar tokens do Claude · T4 SUPORTE (OpenCode, DeepSeek V4.1 Flash Free) em C:\fb-suporte.
 - Antes de começar: `git merge main` no seu worktree, depois `pnpm install`.
 - Comandos de verificação (todos devem passar na entrega): `pnpm typecheck` · `pnpm lint` · `pnpm test`.
 - Leitura obrigatória: AGENTS.md, DECISIONS.md (todos os ADRs, em especial 005, 009, 010, 011, 014 e 015), `/src/lib/contracts/*`, `supabase/migrations/*`.
@@ -179,6 +179,13 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/**, src/components/**, src/lib/ui/**, tests/ui/**
 - critério de aceite: testes dom (filtro dos tipos de receita por item; CPF obrigatório para lista B; data futura recusada; botão Finalizar só para RT; clique duplo → 1 chamada); typecheck/lint/test verdes. Prints quando houver credenciais.
 - depende de: F3-T1-01 (contrato) — as actions reais virão da F3-T2-01
+[F3-T3-03] [T3] [todo] Telas de Relatórios (Antigravity, worktree C:\fb-frontend-reports, branch feat/frontend-reports)
+- contexto: rota `/relatorios` com abas (layoutId): Curva ABC | Giro e cobertura | Perdas | Sugestão de compra. Contrato: `src/lib/contracts/api-f3.ts` (reportAbcInput, reportTurnoverInput, reportLossesInput, reportPurchaseSuggestionInput e as interfaces *Row; ADR-021). Filtro de período dd/mm/aaaa (padrão: últimos 30 dias; "até" ≥ "de") com parseDateBR. ABC: tabela (DataTable, sem paginação no servidor; são agregados) com classe A/B/C em badge + gráfico de Pareto (Recharts: barras de faturamento + linha do % acumulado, cores dos tokens). Giro: tabela com cobertura em dias (destaque < 7 dias e "sem venda"). Perdas: total do período em KpiCard + tabela por mês/produto/motivo (LOSS_REASON_LABEL; "Vencimento" para type expiry). Sugestão: campos cobertura (dias, padrão 30) e histórico (padrão 90), tabela com quantidade sugerida, custo e fornecedor, e "Exportar CSV" (; + BOM). Números BRL/datas via format.ts; loading/vazio/erro com "Tentar novamente".
+- dados: as actions reports.* ainda não existem (o T2 as fará). Use mocks tipados com a MESMA assinatura em src/lib/ui/mocks/reports.ts e o registry callAction (src/lib/ui/api.ts) só no MOCKS por enquanto (falha fechada fora do modo mock, como já é o padrão).
+- regras: leia AGENTS.md (bloco T3), siga o padrão de componentes existente (DataTable, KpiCard, BadgeValidade), não instale dependência, commits pequenos. NÃO edite src/lib/contracts nem supabase.
+- arquivos permitidos: src/app/(app)/relatorios/**, src/components/reports/**, src/lib/ui/mocks/reports.ts, src/lib/ui/api.ts (só MOCKS/tipos de reports.*), tests/ui/reports*.test.tsx
+- critério de aceite: testes dom (ABC: classes e % acumulado; período inválido bloqueia; sugestão: CSV com BOM e ;; estados loading/erro); typecheck/lint/test com exit 0 (a branch base ainda tem 2 erros de OTHER em new-dispensation.tsx/mocks/dispensation.ts que o T3B corrige; não mexa neles; reporte só se surgirem erros NOVOS).
+- depende de: contrato 638566b
 
 ## Perguntas abertas ao usuário
 - ~~Criar o projeto Supabase~~ FEITO (ADR-012)
