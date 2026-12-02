@@ -13,6 +13,8 @@ import {
   nfeImportStatusSchema,
   prescriberCouncilSchema,
   prescriptionKindSchema,
+  medicationUsageSchema,
+  sngpcUnitSchema,
   productClassSchema,
   saleStatusSchema,
 } from "./enums";
@@ -88,6 +90,8 @@ export const productSchema = z.object({
   min_stock: z.number().int().nonnegative(),
   location_aisle: z.string().nullable(),
   location_shelf: z.string().nullable(),
+  /** Unidade de escrituração no SNGPC (controlado/antimicrobiano; padrão caixa). ADR-020. */
+  sngpc_unit: sngpcUnitSchema.nullable().optional(),
   active: z.boolean(),
   created_at: isoDateTime,
   updated_at: isoDateTime,
@@ -124,6 +128,8 @@ export const stockMovementSchema = z.object({
   inventory_count_id: uuid.nullable(),
   transfer_group: uuid.nullable(),
   reverses_movement_id: z.number().int().nullable(),
+  /** Motivo oficial de perda (SNGPC st_TipoMotivoPerda 1..9); obrigatório em perda de controlado/antimicrobiano. */
+  loss_reason_code: z.number().int().min(1).max(9).nullable().optional(),
 });
 export type StockMovement = z.infer<typeof stockMovementSchema>;
 
@@ -182,8 +188,14 @@ export const prescriptionSchema = z.object({
   patient_document: z.string().nullable(),
   patient_birth_date: isoDate.nullable(),
   patient_sex: z.enum(["F", "M"]).nullable(),
+  patient_age: z.number().int().nullable().optional(),
+  patient_age_unit: z.enum(["years", "months"]).nullable().optional(),
+  usage: medicationUsageSchema.optional(),
   buyer_name: z.string().nullable(),
   buyer_document: z.string().nullable(),
+  buyer_document_type: z.string().nullable().optional(),
+  buyer_document_issuer: z.string().nullable().optional(),
+  buyer_document_uf: z.string().nullable().optional(),
   prescribed_on: isoDate,
   notification_number: z.string().nullable(),
   is_electronic: z.boolean(),
@@ -213,6 +225,8 @@ export const dispensationItemSchema = z.object({
   product_id: uuid,
   lot_id: uuid,
   quantity: z.number().int().positive(),
+  /** Só antimicrobiano (SNGPC usoProlongado); null nos demais. */
+  prolonged_use: z.boolean().nullable().optional(),
 });
 export type DispensationItem = z.infer<typeof dispensationItemSchema>;
 
