@@ -1,12 +1,5 @@
-import { Settings } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { ConfiguracoesIndex } from "@/components/admin/configuracoes-index";
 
 export default function ConfiguracoesPage() {
-  return (
-    <PlaceholderPage
-      title="Configurações"
-      description="Limiares de validade, dados da farmácia, perfis de acesso e permissões."
-      icon={Settings}
-    />
-  );
+  return <ConfiguracoesIndex />;
 }

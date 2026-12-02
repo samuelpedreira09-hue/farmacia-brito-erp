@@ -32,21 +32,44 @@ export interface EntryFormInput {
   unit_cost: string;
   supplier_id: string;
   invoice_number: string;
+  invoice_date: string;
 }
 
-const EMPTY: EntryFormInput = { lot_number: "", expires_on: "", manufactured_on: "", quantity: "", unit_cost: "", supplier_id: "", invoice_number: "" };
+const EMPTY: EntryFormInput = {
+  lot_number: "",
+  expires_on: "",
+  manufactured_on: "",
+  quantity: "",
+  unit_cost: "",
+  supplier_id: "",
+  invoice_number: "",
+  invoice_date: "",
+};
+
+/** Controlados e antimicrobianos exigem a data da NF para o SNGPC (dataNotaFiscal). */
+export function requiresInvoiceDate(classification: Product["classification"]): boolean {
+  return classification === "controlled" || classification === "antimicrobial";
+}
 
 /** Converte os textos (datas dd/MM/aaaa, inteiro e BRL) e valida com registerEntryInput do contrato. */
-export function entryResolver(productId: string): Resolver<EntryFormInput, unknown, RegisterEntryInput> {
+export function entryResolver(
+  productId: string,
+  invoiceDateRequired = false,
+): Resolver<EntryFormInput, unknown, RegisterEntryInput> {
   return async (values) => {
     const errors: Record<string, { type: string; message: string }> = {};
     const expires = parseDateField(values.expires_on);
     const manufactured = parseDateField(values.manufactured_on);
+    const invoiceDate = parseDateField(values.invoice_date);
     const quantity = parseIntegerBR(values.quantity);
     const cost = parseMoneyBR(values.unit_cost);
     if (!expires.ok) errors.expires_on = { type: "format", message: expires.message };
     else if (!expires.value) errors.expires_on = { type: "required", message: "Informe a validade" };
     if (!manufactured.ok) errors.manufactured_on = { type: "format", message: manufactured.message };
+    if (!invoiceDate.ok) errors.invoice_date = { type: "format", message: invoiceDate.message };
+    else if (invoiceDateRequired && !invoiceDate.value) {
+      errors.invoice_date = { type: "required", message: "Informe a data da NF" };
+    }
     if (!quantity.ok) errors.quantity = { type: "format", message: quantity.message };
     else if (quantity.value === undefined) errors.quantity = { type: "required", message: "Informe a quantidade" };
     if (!cost.ok) errors.unit_cost = { type: "format", message: cost.message };
@@ -60,6 +83,7 @@ export function entryResolver(productId: string): Resolver<EntryFormInput, unkno
       unit_cost: cost.ok ? cost.value : undefined,
       supplier_id: values.supplier_id || undefined,
       invoice_number: values.invoice_number.trim() || undefined,
+      invoice_date: invoiceDate.ok ? invoiceDate.value : undefined,
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -156,6 +180,7 @@ export function ManualEntry() {
 function EntryForm({ product, onCancel, onDone }: { product: Product; onCancel: () => void; onDone: (message: string) => Promise<void> }) {
   const suppliers = useQuery(actionQuery("catalog.listSuppliers"));
   const [formError, setFormError] = useState<string | null>(null);
+  const invoiceDateRequired = requiresInvoiceDate(product.classification);
   const {
     register,
     handleSubmit,
@@ -164,7 +189,7 @@ function EntryForm({ product, onCancel, onDone }: { product: Product; onCancel: 
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<EntryFormInput, unknown, RegisterEntryInput>({
-    resolver: entryResolver(product.id),
+    resolver: entryResolver(product.id, invoiceDateRequired),
     defaultValues: EMPTY,
     mode: "onSubmit",
     reValidateMode: "onChange",
@@ -202,7 +227,7 @@ function EntryForm({ product, onCancel, onDone }: { product: Product; onCancel: 
     }
   });
 
-  const dateProps = (name: "expires_on" | "manufactured_on") =>
+  const dateProps = (name: "expires_on" | "manufactured_on" | "invoice_date") =>
     register(name, { onChange: (e: { target: { value: string } }) => setValue(name, maskDateBR(e.target.value)) });
 
   return (
@@ -263,6 +288,14 @@ function EntryForm({ product, onCancel, onDone }: { product: Product; onCancel: 
         </Field>
         <Field label="Nº da NF" error={errors.invoice_number?.message} hint="Opcional">
           {(p) => <input {...p} className={inputClass} maxLength={20} {...register("invoice_number")} />}
+        </Field>
+        <Field
+          label="Data da NF"
+          error={errors.invoice_date?.message}
+          hint={invoiceDateRequired ? "Obrigatória para controlado/antimicrobiano · dd/mm/aaaa" : "Opcional · dd/mm/aaaa"}
+          required={invoiceDateRequired}
+        >
+          {(p) => <input {...p} inputMode="numeric" placeholder="dd/mm/aaaa" className={inputClass} {...dateProps("invoice_date")} />}
         </Field>
       </fieldset>
 

@@ -18,6 +18,7 @@ import {
   type PurchaseSuggestionRow,
   type TurnoverRow,
 } from "@/lib/contracts";
+import * as adminMocks from "./mocks/admin";
 import * as dispensationMocks from "./mocks/dispensation";
 import * as reportMocks from "./mocks/reports";
 import * as mocks from "./mocks/actions";
@@ -32,6 +33,9 @@ type DashboardActions = typeof import("@/server/actions/dashboard");
 type NfeActions = typeof import("@/server/actions/nfe");
 type SalesActions = typeof import("@/server/actions/sales");
 type InventoryActions = typeof import("@/server/actions/inventory");
+type AuditActions = typeof import("@/server/actions/audit");
+type UserActions = typeof import("@/server/actions/users");
+type SngpcActions = typeof import("@/server/actions/sngpc");
 
 /** Tipo de saída (T de ActionResult<T>) inferido da própria server action — mock e tela seguem o real. */
 type Out<F> = F extends (...args: never[]) => Promise<ActionResult<infer T>> ? T : never;
@@ -79,6 +83,18 @@ export interface ActionOutputs {
   "reports.turnover": TurnoverRow[];
   "reports.losses": LossRow[];
   "reports.purchaseSuggestion": PurchaseSuggestionRow[];
+  // F3 (api-f3.ts, admin/SNGPC): actions reais; tipos inferidos do servidor (mesmo padrão de reports.*).
+  "audit.list": Out<AuditActions["listAudit"]>;
+  "users.list": Out<UserActions["listUsers"]>;
+  "users.invite": Out<UserActions["inviteUser"]>;
+  "users.update": Out<UserActions["updateUser"]>;
+  "sngpc.generateMovement": Out<SngpcActions["generateSngpcMovement"]>;
+  "sngpc.generateInventory": Out<SngpcActions["generateSngpcInventory"]>;
+  "sngpc.list": Out<SngpcActions["listSngpcExports"]>;
+  "sngpc.getXml": Out<SngpcActions["getSngpcXml"]>;
+  "sngpc.updateStatus": Out<SngpcActions["updateSngpcStatus"]>;
+  "sngpc.updateSettings": Out<SngpcActions["updateSngpcSettings"]>;
+  "sngpc.getSettings": Out<SngpcActions["getSngpcSettings"]>;
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -111,6 +127,17 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "reports.turnover": reportMocks.mockReportTurnover,
   "reports.losses": reportMocks.mockReportLosses,
   "reports.purchaseSuggestion": reportMocks.mockReportPurchaseSuggestion,
+  "audit.list": adminMocks.mockListAudit,
+  "users.list": adminMocks.mockListUsers,
+  "users.invite": adminMocks.mockInviteUser,
+  "users.update": adminMocks.mockUpdateUser,
+  "sngpc.generateMovement": adminMocks.mockGenerateSngpcMovement,
+  "sngpc.generateInventory": adminMocks.mockGenerateSngpcInventory,
+  "sngpc.list": adminMocks.mockListSngpcExports,
+  "sngpc.getXml": adminMocks.mockGetSngpcXml,
+  "sngpc.updateStatus": adminMocks.mockUpdateSngpcStatus,
+  "sngpc.updateSettings": adminMocks.mockUpdateSngpcSettings,
+  "sngpc.getSettings": adminMocks.mockGetSngpcSettings,
 };
 
 const auth = () => import("@/server/actions/auth");
@@ -122,6 +149,9 @@ const sales = () => import("@/server/actions/sales");
 const inventory = () => import("@/server/actions/inventory");
 const dispensation = () => import("@/server/actions/dispensation");
 const reports = () => import("@/server/actions/reports");
+const audit = () => import("@/server/actions/audit");
+const users = () => import("@/server/actions/users");
+const sngpc = () => import("@/server/actions/sngpc");
 
 /** Server actions reais (src/server/actions). */
 export const SERVER: { [K in ActionName]?: Loader<K> } = {
@@ -165,6 +195,17 @@ export const SERVER: { [K in ActionName]?: Loader<K> } = {
   "reports.turnover": async () => (await reports()).reportTurnover,
   "reports.losses": async () => (await reports()).reportLosses,
   "reports.purchaseSuggestion": async () => (await reports()).reportPurchaseSuggestion,
+  "audit.list": async () => (await audit()).listAudit,
+  "users.list": async () => (await users()).listUsers,
+  "users.invite": async () => (await users()).inviteUser,
+  "users.update": async () => (await users()).updateUser,
+  "sngpc.generateMovement": async () => (await sngpc()).generateSngpcMovement,
+  "sngpc.generateInventory": async () => (await sngpc()).generateSngpcInventory,
+  "sngpc.list": async () => (await sngpc()).listSngpcExports,
+  "sngpc.getXml": async () => (await sngpc()).getSngpcXml,
+  "sngpc.updateStatus": async () => (await sngpc()).updateSngpcStatus,
+  "sngpc.updateSettings": async () => (await sngpc()).updateSngpcSettings,
+  "sngpc.getSettings": async () => (await sngpc()).getSngpcSettings,
 };
 
 export const UNAVAILABLE_MESSAGE = "Função indisponível";
