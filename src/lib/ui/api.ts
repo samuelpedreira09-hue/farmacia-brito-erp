@@ -64,7 +64,7 @@ export interface ActionOutputs {
   "inventory.get": Out<InventoryActions["getInventory"]>;
   "inventory.recordCount": Out<InventoryActions["recordInventoryCount"]>;
   "inventory.close": Out<InventoryActions["closeInventory"]>;
-  // F3 (api-f3.ts): a action real vem na F3-T2-01; até lá só o mock (fora do modo mock: falha fechada).
+  // F3 (api-f3.ts): tipos do contrato (as RPCs devolvem JSON; o contrato é a fonte da verdade).
   "dispensation.create": CreateDispensationOutput;
   "dispensation.finalize": FinalizeDispensationOutput;
   "dispensation.cancel": Dispensation;
@@ -105,6 +105,7 @@ const stock = () => import("@/server/actions/stock");
 const nfe = () => import("@/server/actions/nfe");
 const sales = () => import("@/server/actions/sales");
 const inventory = () => import("@/server/actions/inventory");
+const dispensation = () => import("@/server/actions/dispensation");
 
 /** Server actions reais (src/server/actions). */
 export const SERVER: { [K in ActionName]?: Loader<K> } = {
@@ -140,6 +141,10 @@ export const SERVER: { [K in ActionName]?: Loader<K> } = {
   "inventory.get": async () => (await inventory()).getInventory,
   "inventory.recordCount": async () => (await inventory()).recordInventoryCount,
   "inventory.close": async () => (await inventory()).closeInventory,
+  "dispensation.create": async () => (await dispensation()).createDispensation,
+  "dispensation.finalize": async () => (await dispensation()).finalizeDispensation,
+  "dispensation.cancel": async () => (await dispensation()).cancelDispensation,
+  "dispensation.list": async () => (await dispensation()).listDispensations,
 };
 
 export const UNAVAILABLE_MESSAGE = "Função indisponível";
