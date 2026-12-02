@@ -121,6 +121,7 @@ const nfe = () => import("@/server/actions/nfe");
 const sales = () => import("@/server/actions/sales");
 const inventory = () => import("@/server/actions/inventory");
 const dispensation = () => import("@/server/actions/dispensation");
+const reports = () => import("@/server/actions/reports");
 
 /** Server actions reais (src/server/actions). */
 export const SERVER: { [K in ActionName]?: Loader<K> } = {
@@ -160,6 +161,10 @@ export const SERVER: { [K in ActionName]?: Loader<K> } = {
   "dispensation.finalize": async () => (await dispensation()).finalizeDispensation,
   "dispensation.cancel": async () => (await dispensation()).cancelDispensation,
   "dispensation.list": async () => (await dispensation()).listDispensations,
+  "reports.abc": async () => (await reports()).reportAbc,
+  "reports.turnover": async () => (await reports()).reportTurnover,
+  "reports.losses": async () => (await reports()).reportLosses,
+  "reports.purchaseSuggestion": async () => (await reports()).reportPurchaseSuggestion,
 };
 
 export const UNAVAILABLE_MESSAGE = "Função indisponível";

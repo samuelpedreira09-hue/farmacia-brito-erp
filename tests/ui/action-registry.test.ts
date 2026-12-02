@@ -61,8 +61,13 @@ describe("registry de actions (falha fechada)", () => {
   });
 
   it("todas as actions do contrato têm loader no servidor", async () => {
-    const { ACTIONS, ACTIONS_F2, ACTIONS_F3 } = await import("@/lib/contracts");
-    const expected = new Set([...Object.keys(ACTIONS), ...Object.keys(ACTIONS_F2), ...Object.keys(ACTIONS_F3)]);
+    const { ACTIONS, ACTIONS_F2, ACTIONS_F3, ACTIONS_F3_REPORTS } = await import("@/lib/contracts");
+    const expected = new Set([
+      ...Object.keys(ACTIONS),
+      ...Object.keys(ACTIONS_F2),
+      ...Object.keys(ACTIONS_F3),
+      ...Object.keys(ACTIONS_F3_REPORTS),
+    ]);
     expect(Object.keys(SERVER).sort()).toEqual([...expected].sort());
   });
 });
