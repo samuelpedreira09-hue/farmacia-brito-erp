@@ -3,7 +3,7 @@
  * Toda action retorna ActionResult<Output>. Dono: Maestro.
  */
 import { z } from "zod";
-import { medicationUsageSchema, prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
+import { buyerDocumentTypeSchema, medicationUsageSchema, prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
 import type { Dispensation, DispensationItem, Prescription, Sale, StockMovement } from "./entities";
 import { pageQuerySchema, type Page } from "./result";
 
@@ -29,8 +29,8 @@ export const prescriptionInputSchema = z.object({
   buyer_name: z.string().trim().min(3).optional(),
   /** Documento do COMPRADOR (RG, CPF etc.): obrigatório para controlado, junto com tipo, órgão e UF (SNGPC). */
   buyer_document: z.string().trim().min(3).max(20).optional(),
-  /** Código do tipo de documento do SNGPC (XSD de simpleTypes; ex.: "1" = RG). */
-  buyer_document_type: z.string().trim().min(1).max(2).optional(),
+  /** Tipo do documento do comprador (semântico). O código numérico do SNGPC é mapeado na exportação do XML. */
+  buyer_document_type: buyerDocumentTypeSchema.optional(),
   buyer_document_issuer: z.string().trim().min(2).max(10).optional(),
   buyer_document_uf: z.string().trim().regex(/^[A-Za-z]{2}$/, "UF inválida").optional(),
   prescribed_on: isoDate,

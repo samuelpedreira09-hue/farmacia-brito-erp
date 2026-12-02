@@ -122,3 +122,4 @@ Implementação (branch `feat/sngpc-model`, migrações `20261203000250_sngpc_en
 - Enums: `notification_special` (C2 → Notificação de Receita Especial) e conselho `OTHER` → `RMS`.
 - Contratos: os campos novos entram como opcionais nos tipos (o banco valida), para não quebrar quem ainda não os envia.
 - O merge no main e a aplicação no Supabase acontecem juntos, depois que o T2 (actions e testes) e o T3B (formulário) se adaptarem.
+- **Tipo do documento do comprador:** guardado como valor semântico (rg, cpf, cnh, passport, professional_id, other). O XSD oficial (`sngpcSimpleTypes.xsd`, st_TipoDocumento) respondeu 403 ao acesso automático. O mapeamento para o código numérico do SNGPC fica pendente até alguém baixar o XSD pelo navegador (fonte secundária indica 2 = carteira de identidade, NÃO confirmado).

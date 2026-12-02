@@ -111,3 +111,15 @@ export const LOSS_REASON_LABEL: Record<number, string> = {
   9: "Recolhimento do fabricante",
 };
 export const lossReasonCodeSchema = z.number().int().min(1).max(9);
+
+/** Tipo do documento do comprador (SNGPC st_TipoDocumento é mapeado na exportação; XSD oficial pendente). */
+export const buyerDocumentTypeSchema = z.enum(["rg", "cpf", "cnh", "passport", "professional_id", "other"]);
+export type BuyerDocumentType = z.infer<typeof buyerDocumentTypeSchema>;
+export const BUYER_DOCUMENT_TYPE_LABEL: Record<BuyerDocumentType, string> = {
+  rg: "RG (carteira de identidade)",
+  cpf: "CPF",
+  cnh: "CNH",
+  passport: "Passaporte",
+  professional_id: "Carteira de registro profissional",
+  other: "Outro",
+};

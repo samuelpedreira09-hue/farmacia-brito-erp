@@ -17,7 +17,7 @@ async function lot(p: string, n: string, exp: string, qty: number) {
 const presc = (kind: string, extra: Record<string, unknown> = {}) => ({
   kind, prescriber_name: "Dra. Ana Souza", prescriber_council: "CRM", prescriber_number: "12345", prescriber_uf: "ba",
   patient_name: "João Lima", patient_age: 40, patient_age_unit: "years", patient_sex: "M",
-  buyer_name: "Maria Lima", buyer_document: "1234567", buyer_document_type: "1", buyer_document_issuer: "ssp", buyer_document_uf: "ba",
+  buyer_name: "Maria Lima", buyer_document: "1234567", buyer_document_type: "rg", buyer_document_issuer: "ssp", buyer_document_uf: "ba",
   prescribed_on: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), ...extra,
 });
 const create = (user: string, p: object, lines: object[]) =>

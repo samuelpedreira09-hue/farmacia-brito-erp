@@ -23,7 +23,8 @@ alter table public.prescriptions
   add column usage public.medication_usage not null default 'human',
   add column patient_age integer check (patient_age between 0 and 150),
   add column patient_age_unit text check (patient_age_unit in ('years', 'months')),
-  add column buyer_document_type text,          -- código do SNGPC (XSD de simpleTypes), ex.: 1 = RG
+  add column buyer_document_type text check (buyer_document_type in ('rg', 'cpf', 'cnh', 'passport', 'professional_id', 'other')),
+  -- valor semântico; o código numérico do SNGPC (st_TipoDocumento) é mapeado na geração do XML (XSD oficial pendente)
   add column buyer_document_issuer text,        -- órgão expedidor, ex.: SSP
   add column buyer_document_uf char(2),
   add constraint patient_age_pair check ((patient_age is null) = (patient_age_unit is null));
