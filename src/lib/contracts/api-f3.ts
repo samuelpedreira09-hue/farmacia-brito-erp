@@ -328,7 +328,8 @@ export interface SngpcSettingsOutput {
   missing: string[];
 }
 
-/** sngpc.updateSettings — só admin: CPF do transmissor e códigos st_TipoDocumento (do XSD oficial). */
+/** sngpc.updateSettings — só admin: CPF do transmissor e códigos st_TipoDocumento (do XSD oficial).
+ *  SAÍDA: SngpcSettingsOutput (mesmo formato do getSettings, com missing[] recalculado). */
 export const updateSngpcSettingsInput = z.object({
   transmitter_cpf: z.string().trim().regex(/^[0-9]{11}$/, "CPF do transmissor deve ter 11 dígitos").optional(),
   // Zod 4: z.record(enum) exige TODAS as chaves; partialRecord permite gravar só os tipos informados (achado do T4)
