@@ -213,6 +213,50 @@ describe("Nova dispensação", () => {
   });
 });
 
+describe("Nova dispensação — limites do contrato", () => {
+  const ean13 = (base12: string) => {
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(base12[i]) * (i % 2 ? 3 : 1);
+    return base12 + ((10 - (sum % 10)) % 10);
+  };
+
+  it("o 21º produto distinto é recusado com 'Máximo de 20 itens por dispensação'", async () => {
+    const user = userEvent.setup();
+    const many: Record<string, ReturnType<typeof product>> = {};
+    for (let i = 0; i < 21; i++) {
+      const ean = ean13(`7899000000${String(i).padStart(2, "0")}`);
+      many[ean] = { ...product(ean, `Antimicrobiano ${i + 1}`, "antimicrobial", null), id: `10000000-0000-4000-8000-${String(900 + i).padStart(12, "0")}` };
+    }
+    callAction.mockImplementation(async (name, input) =>
+      name === "products.getByEan" ? { ok: true, data: many[(input as { ean: string }).ean] ?? null } : { ok: false, error: { code: "INTERNAL", message: "x" } },
+    );
+    wrap(<NewDispensation />);
+    const eans = Object.keys(many);
+    for (const ean of eans.slice(0, 20)) await scan(user, ean);
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Itens da dispensação" })).getAllByRole("listitem")).toHaveLength(20));
+    await scan(user, eans[20]!);
+    expect(await screen.findByText("Máximo de 20 itens por dispensação.")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Itens da dispensação" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByText("20 de 20 itens")).toBeInTheDocument();
+    // Repetir um item já no carrinho ainda soma (não é linha nova).
+    await scan(user, eans[0]!);
+    await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Quantidade de Antimicrobiano 1" })).toHaveValue(2));
+  }, 30_000);
+
+  it("payload que não passa no createDispensationInput não chama a action e mostra o erro dos itens", async () => {
+    const user = userEvent.setup();
+    const bad = { ...CATALOG["7891000000014"]!, id: "nao-e-uuid" };
+    callAction.mockImplementation(async (name) => (name === "products.getByEan" ? { ok: true, data: bad } : { ok: true, data: {} }));
+    wrap(<NewDispensation />);
+    await scan(user, "7891000000014");
+    await waitFor(() => expect(screen.getByLabelText(/^Tipo de receita/)).toHaveValue("special_control"));
+    await fillCommon(user);
+    await user.click(screen.getByRole("button", { name: "Registrar dispensação" }));
+    expect(await screen.findByText("Item inválido: Fenobarbital 100mg. Remova e leia o produto de novo.")).toBeInTheDocument();
+    expect(callAction).not.toHaveBeenCalledWith("dispensation.create", expect.anything());
+  });
+});
+
 const ROW: DispensationRow = {
   id: "80000000-0000-4000-8000-000000000001",
   status: "pending",

@@ -8,6 +8,7 @@ import { AlertTriangle, Loader2, Minus, Plus, ShieldCheck, Trash2, X } from "luc
 import { toast } from "sonner";
 import {
   PRESCRIPTION_KIND_LABEL,
+  createDispensationInput,
   formatDate,
   formatQuantity,
   prescriberCouncilSchema,
@@ -34,6 +35,9 @@ import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { cn } from "@/lib/utils";
 
 type Prescription = CreateDispensationInput["prescription"];
+
+/** Limite do contrato (createDispensationInput.items.max). */
+export const MAX_DISPENSATION_ITEMS = 20;
 
 export interface DispItem {
   product_id: string;
@@ -181,6 +185,10 @@ export function NewDispensation() {
       }
       const current = itemsRef.current;
       const existing = current.find((i) => i.product_id === p.id);
+      if (!existing && current.length >= MAX_DISPENSATION_ITEMS) {
+        setNotice({ title: `Máximo de ${MAX_DISPENSATION_ITEMS} itens por dispensação.`, detail: "Registre os demais em outra dispensação." });
+        return;
+      }
       const quantity = (existing?.quantity ?? 0) + 1;
       if (quantity > p.sellable) {
         setNotice({ title: `Saldo vendável insuficiente de ${p.name}.`, detail: `Disponível: ${formatQuantity(p.sellable)} un.` });
@@ -267,8 +275,29 @@ export function NewDispensation() {
         setItemsError("Adicione ao menos um item com receita");
         return;
       }
+      // Contrato completo antes de enviar (itens 1–20, quantidade 1–999), além da receita já validada.
+      const parsed = createDispensationInput.safeParse({
+        prescription,
+        items: current.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+      });
+      if (!parsed.success) {
+        const issue = parsed.error.issues.find((x) => x.path[0] === "items") ?? parsed.error.issues[0];
+        const index = typeof issue?.path[1] === "number" ? issue.path[1] : -1;
+        const name = index >= 0 ? current[index]?.name : undefined;
+        const field = issue?.path[2];
+        setItemsError(
+          issue?.path[0] === "items" && issue.path.length === 1
+            ? `A dispensação aceita de 1 a ${MAX_DISPENSATION_ITEMS} itens.`
+            : field === "quantity"
+              ? `Quantidade inválida${name ? ` em ${name}` : ""} (inteiro de 1 a 999).`
+              : field === "product_id"
+                ? `Item inválido${name ? `: ${name}` : ""}. Remova e leia o produto de novo.`
+                : (issue?.message ?? "Confira os itens da dispensação."),
+        );
+        return;
+      }
       try {
-        await create.mutateAsync({ prescription, items: current.map((i) => ({ product_id: i.product_id, quantity: i.quantity })) });
+        await create.mutateAsync(parsed.data);
         toast.success("Dispensação registrada — aguardando o farmacêutico RT");
         setItems([]);
         reset(EMPTY);
@@ -360,6 +389,16 @@ export function NewDispensation() {
               </li>
             ))}
           </ul>
+        )}
+        {items.length > 0 && itemsError && (
+          <p role="alert" data-slot="disp-items-error" className="text-sm text-destructive">
+            {itemsError}
+          </p>
+        )}
+        {items.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {items.length} de {MAX_DISPENSATION_ITEMS} itens
+          </p>
         )}
         {items.length > 0 && ruleCtx.allowed.length === 0 && (
           <p role="alert" className="text-sm text-destructive">
