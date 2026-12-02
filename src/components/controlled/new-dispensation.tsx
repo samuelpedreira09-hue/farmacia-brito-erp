@@ -11,10 +11,14 @@ import {
   createDispensationInput,
   formatDate,
   formatQuantity,
-  prescriberCouncilSchema,
   prescriptionInputSchema,
   todayInAppTz,
+  BUYER_DOCUMENT_TYPE_LABEL,
+  buyerDocumentTypeSchema,
+  type BuyerDocumentType,
   type ControlledList,
+  type MedicationUsage,
+  type PrescriberCouncil,
   type CreateDispensationInput,
   type PrescriptionKind,
   type ProductClass,
@@ -28,13 +32,32 @@ import { Button } from "@/components/ui/button";
 import { ActionError, GENERIC_ERROR_MESSAGE, errorMessage, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
 import { maskDateBR, parseDateField } from "@/lib/ui/date-input";
-import { allowedKinds, needsNotification, requiredKinds, validUntil, validityDays } from "@/lib/ui/prescription-rules";
+import { parseIntegerBR } from "@/lib/ui/parse-number";
+import {
+  allowedCouncils,
+  allowedKinds,
+  hasAntimicrobial,
+  hasControlled,
+  needsNotification,
+  requiredKinds,
+  validUntil,
+  validityDays,
+} from "@/lib/ui/prescription-rules";
 import { onProductPicked } from "@/lib/ui/product-picked";
 import { invalidateStockViews } from "@/lib/ui/queries";
 import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { cn } from "@/lib/utils";
 
 type Prescription = CreateDispensationInput["prescription"];
+
+const COUNCIL_LABEL: Record<PrescriberCouncil, string> = {
+  CRM: "CRM",
+  CRO: "CRO",
+  CRMV: "CRMV",
+  COREN: "COREN",
+  CRF: "CRF",
+  RMS: "RMS (Reg. Ministério da Saúde)",
+};
 
 /** Limite do contrato (createDispensationInput.items.max). */
 export const MAX_DISPENSATION_ITEMS = 20;
@@ -47,10 +70,13 @@ export interface DispItem {
   controlled_list: ControlledList | null;
   quantity: number;
   sellable: number;
+  /** Só antimicrobiano (SNGPC usoProlongado): null = ainda não respondido. */
+  prolonged_use: boolean | null;
 }
 
 export interface PrescriptionFormInput {
   kind: string;
+  usage: string;
   prescriber_name: string;
   prescriber_council: string;
   prescriber_number: string;
@@ -62,12 +88,18 @@ export interface PrescriptionFormInput {
   patient_document: string;
   patient_birth_date: string;
   patient_sex: string;
+  patient_age: string;
+  patient_age_unit: string;
   buyer_name: string;
+  buyer_document_type: string;
   buyer_document: string;
+  buyer_document_issuer: string;
+  buyer_document_uf: string;
 }
 
 const EMPTY: PrescriptionFormInput = {
   kind: "",
+  usage: "human",
   prescriber_name: "",
   prescriber_council: "CRM",
   prescriber_number: "",
@@ -79,22 +111,35 @@ const EMPTY: PrescriptionFormInput = {
   patient_document: "",
   patient_birth_date: "",
   patient_sex: "",
+  patient_age: "",
+  patient_age_unit: "years",
   buyer_name: "",
+  buyer_document_type: "",
   buyer_document: "",
+  buyer_document_issuer: "",
+  buyer_document_uf: "BA",
 };
 
 export interface PrescriptionRuleContext {
   allowed: PrescriptionKind[];
   notification: boolean;
+  /** Há controlado (Portaria 344): comprador obrigatório e restrição de conselho no uso humano. */
+  controlled: boolean;
+  /** Há antimicrobiano: idade + unidade e sexo do paciente obrigatórios. */
+  antimicrobial: boolean;
   today: string;
 }
 
 const digits = (v: string) => v.replace(/\D/g, "");
 const opt = (v: string) => (v.trim() === "" ? undefined : v.trim());
 
-/** Converte o formulário, aplica as regras do ADR-019 (tipos aceitos, CPF/notificação, data) e o schema do contrato. */
+/**
+ * Converte o formulário, aplica as regras do banco (ADR-019 + ADR-020/SNGPC: tipos aceitos, CPF/notificação,
+ * data, uso humano/veterinário × conselho, comprador para controlado, idade/sexo para antimicrobiano)
+ * e o schema do contrato.
+ */
 export const prescriptionResolver: Resolver<PrescriptionFormInput, PrescriptionRuleContext, Prescription> = async (values, context) => {
-  const ctx = context ?? { allowed: [], notification: false, today: todayInAppTz() };
+  const ctx = context ?? { allowed: [], notification: false, controlled: false, antimicrobial: false, today: todayInAppTz() };
   const errors: Record<string, { type: string; message: string }> = {};
   const set = (field: keyof PrescriptionFormInput, message: string) => {
     errors[field] ??= { type: "rule", message };
@@ -103,6 +148,15 @@ export const prescriptionResolver: Resolver<PrescriptionFormInput, PrescriptionR
   const kind = values.kind as PrescriptionKind;
   if (!values.kind) set("kind", ctx.allowed.length ? "Escolha o tipo de receita" : "Adicione os itens para ver os tipos de receita aceitos");
   else if (!ctx.allowed.includes(kind)) set("kind", "Tipo de receita incompatível com os itens");
+
+  const usage: MedicationUsage = values.usage === "veterinary" ? "veterinary" : "human";
+  const councils = allowedCouncils(usage, ctx.controlled ? [{ classification: "controlled", controlled_list: null }] : []);
+  if (!councils.includes(values.prescriber_council as PrescriberCouncil)) {
+    set(
+      "prescriber_council",
+      usage === "veterinary" ? "Uso veterinário exige prescritor com CRMV" : "Para controlado de uso humano, o conselho deve ser CRM, CRO, CRF ou RMS",
+    );
+  }
 
   const prescribed = parseDateField(values.prescribed_on);
   if (!prescribed.ok) set("prescribed_on", prescribed.message);
@@ -119,11 +173,30 @@ export const prescriptionResolver: Resolver<PrescriptionFormInput, PrescriptionR
   if (cpf && !isValidCpf(cpf)) set("patient_document", "CPF inválido");
   if (ctx.notification && !cpf) set("patient_document", "CPF do paciente é obrigatório para listas A e B");
   if (ctx.notification && !values.notification_number.trim()) set("notification_number", "Número da notificação é obrigatório para listas A e B");
-  const buyerCpf = digits(values.buyer_document);
-  if (buyerCpf && !isValidCpf(buyerCpf)) set("buyer_document", "CPF do comprador inválido");
+
+  // Idade (inteiro 0–150) + unidade; obrigatórias com o sexo quando há antimicrobiano (SNGPC).
+  const age = parseIntegerBR(values.patient_age);
+  if (!age.ok) set("patient_age", "Idade: número inteiro");
+  else if (age.value !== undefined && age.value > 150) set("patient_age", "Idade entre 0 e 150");
+  if (ctx.antimicrobial && age.ok && age.value === undefined) set("patient_age", "Antimicrobiano exige a idade do paciente");
+  if (ctx.antimicrobial && !values.patient_sex) set("patient_sex", "Antimicrobiano exige o sexo do paciente");
+
+  // Comprador: obrigatório (nome, tipo, número, órgão, UF) quando há controlado.
+  const buyerType = values.buyer_document_type as BuyerDocumentType | "";
+  const buyerDoc = buyerType === "cpf" ? digits(values.buyer_document) : values.buyer_document.trim();
+  if (buyerType === "cpf" && buyerDoc && !isValidCpf(buyerDoc)) set("buyer_document", "CPF do comprador inválido");
+  if (ctx.controlled) {
+    if (!values.buyer_name.trim()) set("buyer_name", "Controlado exige o nome do comprador");
+    if (!buyerType) set("buyer_document_type", "Informe o tipo do documento");
+    if (!buyerDoc) set("buyer_document", "Informe o número do documento");
+    if (!values.buyer_document_issuer.trim()) set("buyer_document_issuer", "Informe o órgão expedidor");
+    if (!values.buyer_document_uf.trim()) set("buyer_document_uf", "Informe a UF do documento");
+  }
+  const anyBuyer = !!(values.buyer_name.trim() || buyerDoc || buyerType);
 
   const parsed = prescriptionInputSchema.safeParse({
     kind: values.kind || undefined,
+    usage,
     prescriber_name: values.prescriber_name,
     prescriber_council: values.prescriber_council,
     prescriber_number: values.prescriber_number.trim(),
@@ -132,16 +205,26 @@ export const prescriptionResolver: Resolver<PrescriptionFormInput, PrescriptionR
     patient_document: cpf || undefined,
     patient_birth_date: birth.ok ? birth.value : undefined,
     patient_sex: values.patient_sex || undefined,
+    patient_age: age.ok ? age.value : undefined,
+    patient_age_unit: age.ok && age.value !== undefined ? values.patient_age_unit || "years" : undefined,
     buyer_name: opt(values.buyer_name),
-    buyer_document: buyerCpf || undefined,
+    buyer_document: buyerDoc || undefined,
+    buyer_document_type: buyerType || undefined,
+    buyer_document_issuer: anyBuyer ? opt(values.buyer_document_issuer) : undefined,
+    buyer_document_uf: anyBuyer ? opt(values.buyer_document_uf)?.toUpperCase() : undefined,
     prescribed_on: prescribed.ok ? prescribed.value : undefined,
     notification_number: opt(values.notification_number),
     is_electronic: values.is_electronic,
   });
   if (!parsed.success) {
+    const friendly: Partial<Record<keyof PrescriptionFormInput, string>> = {
+      buyer_name: "Nome do comprador com no mínimo 3 letras",
+      buyer_document: "Documento do comprador: 3 a 20 caracteres",
+      buyer_document_issuer: "Órgão expedidor: 2 a 10 caracteres (ex.: SSP)",
+    };
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0] ?? "") as keyof PrescriptionFormInput;
-      if (field && field in EMPTY) set(field, field === "buyer_name" ? "Nome do comprador com no mínimo 3 letras" : issue.message);
+      if (field && field in EMPTY) set(field, friendly[field] ?? issue.message);
     }
   }
   if (Object.keys(errors).length || !parsed.success) return { values: {}, errors } as never;
@@ -173,7 +256,13 @@ export function NewDispensation() {
   const [scannerKey, setScannerKey] = useState(0);
 
   const ruleCtx = useMemo<PrescriptionRuleContext>(
-    () => ({ allowed: allowedKinds(items), notification: needsNotification(items), today: todayInAppTz() }),
+    () => ({
+      allowed: allowedKinds(items),
+      notification: needsNotification(items),
+      controlled: hasControlled(items),
+      antimicrobial: hasAntimicrobial(items),
+      today: todayInAppTz(),
+    }),
     [items],
   );
 
@@ -199,7 +288,19 @@ export function NewDispensation() {
       setItems(
         existing
           ? current.map((i) => (i.product_id === p.id ? { ...i, quantity: Math.min(999, quantity) } : i))
-          : [...current, { product_id: p.id, name: p.name, presentation: p.presentation, classification: p.classification, controlled_list: p.controlled_list, quantity: 1, sellable: p.sellable }],
+          : [
+              ...current,
+              {
+                product_id: p.id,
+                name: p.name,
+                presentation: p.presentation,
+                classification: p.classification,
+                controlled_list: p.controlled_list,
+                quantity: 1,
+                sellable: p.sellable,
+                prolonged_use: null,
+              },
+            ],
       );
     },
     [setItems],
@@ -254,6 +355,16 @@ export function NewDispensation() {
     else if (kind && !allowed.includes(kind as PrescriptionKind)) setValue("kind", "");
   }, [allowedKey, kind, setValue]);
 
+  const usage = (useWatch({ control, name: "usage" }) === "veterinary" ? "veterinary" : "human") as MedicationUsage;
+  const council = useWatch({ control, name: "prescriber_council" });
+  const councils = allowedCouncils(usage, items);
+  const councilsKey = councils.join(",");
+  useEffect(() => {
+    const list = councilsKey.split(",") as PrescriberCouncil[];
+    if (!list.includes(council as PrescriberCouncil)) setValue("prescriber_council", list[0]!);
+  }, [councilsKey, council, setValue]);
+  const buyerType = useWatch({ control, name: "buyer_document_type" });
+
   const prescribedRaw = useWatch({ control, name: "prescribed_on" });
   const prescribed = parseDateField(prescribedRaw);
   const validity =
@@ -275,10 +386,19 @@ export function NewDispensation() {
         setItemsError("Adicione ao menos um item com receita");
         return;
       }
+      const unanswered = current.find((i) => i.classification === "antimicrobial" && i.prolonged_use === null);
+      if (unanswered) {
+        setItemsError(`Informe se o uso de ${unanswered.name} é prolongado.`);
+        return;
+      }
       // Contrato completo antes de enviar (itens 1–20, quantidade 1–999), além da receita já validada.
       const parsed = createDispensationInput.safeParse({
         prescription,
-        items: current.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        items: current.map((i) => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+          ...(i.classification === "antimicrobial" ? { prolonged_use: i.prolonged_use ?? undefined } : {}),
+        })),
       });
       if (!parsed.success) {
         const issue = parsed.error.issues.find((x) => x.path[0] === "items") ?? parsed.error.issues[0];
@@ -383,6 +503,33 @@ export function NewDispensation() {
                     <Plus className="size-3.5" aria-hidden="true" />
                   </Button>
                 </div>
+                {i.classification === "antimicrobial" && (
+                  <fieldset className="flex items-center gap-2 text-xs" data-slot="prolonged-use">
+                    <legend className="sr-only">Uso prolongado de {i.name}?</legend>
+                    <span className={cn("font-medium", i.prolonged_use === null ? "text-expiry-critical" : "text-muted-foreground")} aria-hidden="true">
+                      Uso prolongado?
+                    </span>
+                    {[
+                      { v: true, label: "Sim" },
+                      { v: false, label: "Não" },
+                    ].map((o) => (
+                      <label key={o.label} className="flex min-h-9 items-center gap-1 rounded-md border border-border px-2">
+                        <input
+                          type="radio"
+                          name={`prolonged-${i.product_id}`}
+                          checked={i.prolonged_use === o.v}
+                          onChange={() => {
+                            setItemsError(null);
+                            setItems(itemsRef.current.map((x) => (x.product_id === i.product_id ? { ...x, prolonged_use: o.v } : x)));
+                          }}
+                          aria-label={`Uso prolongado de ${i.name}: ${o.label}`}
+                          className="accent-primary"
+                        />
+                        {o.label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Remover ${i.name}`} onClick={() => setItems(itemsRef.current.filter((x) => x.product_id !== i.product_id))}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
@@ -430,7 +577,15 @@ export function NewDispensation() {
         <Field label="Nº da notificação" error={err("notification_number")} required={ruleCtx.notification} hint={ruleCtx.notification ? "Obrigatório para listas A e B" : "Só para notificação A/B"}>
           {(p) => <input {...p} maxLength={30} className={inputClass} {...register("notification_number")} />}
         </Field>
-        <label className="flex min-h-10 items-center gap-2 text-sm text-foreground sm:col-span-2">
+        <Field label="Uso" error={err("usage")} required hint={usage === "veterinary" ? "Veterinário exige prescritor com CRMV" : undefined}>
+          {(p) => (
+            <select {...p} className={inputClass} {...register("usage")}>
+              <option value="human">Humano</option>
+              <option value="veterinary">Veterinário</option>
+            </select>
+          )}
+        </Field>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-foreground">
           <input type="checkbox" className="size-4 accent-primary" {...register("is_electronic")} />
           Receita eletrônica
         </label>
@@ -442,19 +597,24 @@ export function NewDispensation() {
         <Field label="Nome do prescritor" error={err("prescriber_name")} required className="sm:col-span-2">
           {(p) => <input {...p} className={inputClass} {...register("prescriber_name")} />}
         </Field>
-        <Field label="Conselho" error={err("prescriber_council")} required>
+        <Field
+          label="Conselho"
+          error={err("prescriber_council")}
+          required
+          hint={usage === "veterinary" ? "Uso veterinário: CRMV" : ruleCtx.controlled ? "Controlado (uso humano): CRM, CRO, CRF ou RMS" : undefined}
+        >
           {(p) => (
             <select {...p} className={inputClass} {...register("prescriber_council")}>
-              {prescriberCouncilSchema.options.map((c) => (
+              {councils.map((c) => (
                 <option key={c} value={c}>
-                  {c === "OTHER" ? "Outro" : c}
+                  {COUNCIL_LABEL[c]}
                 </option>
               ))}
             </select>
           )}
         </Field>
         <div className="grid grid-cols-[1fr_72px] gap-2">
-          <Field label="Número" error={err("prescriber_number")} required>
+          <Field label="Nº do conselho" error={err("prescriber_number")} required>
             {(p) => <input {...p} inputMode="numeric" className={inputClass} {...register("prescriber_number")} />}
           </Field>
           <Field label="UF" error={err("prescriber_uf")} required>
@@ -477,7 +637,20 @@ export function NewDispensation() {
             <input {...p} inputMode="numeric" placeholder="dd/mm/aaaa" className={inputClass} {...register("patient_birth_date", { onChange: (e: { target: { value: string } }) => setValue("patient_birth_date", maskDateBR(e.target.value)) })} />
           )}
         </Field>
-        <Field label="Sexo" error={err("patient_sex")} hint="Opcional">
+        <div className="grid grid-cols-[1fr_110px] gap-2">
+          <Field label="Idade" error={err("patient_age")} required={ruleCtx.antimicrobial} hint={ruleCtx.antimicrobial ? "Obrigatória (antimicrobiano)" : "Opcional"}>
+            {(p) => <input {...p} inputMode="numeric" maxLength={3} className={inputClass} {...register("patient_age")} />}
+          </Field>
+          <Field label="Unidade" error={err("patient_age_unit")}>
+            {(p) => (
+              <select {...p} className={inputClass} {...register("patient_age_unit")}>
+                <option value="years">anos</option>
+                <option value="months">meses</option>
+              </select>
+            )}
+          </Field>
+        </div>
+        <Field label="Sexo" error={err("patient_sex")} required={ruleCtx.antimicrobial} hint={ruleCtx.antimicrobial ? "Obrigatório (antimicrobiano)" : "Opcional"}>
           {(p) => (
             <select {...p} className={inputClass} {...register("patient_sex")}>
               <option value="">—</option>
@@ -488,14 +661,34 @@ export function NewDispensation() {
         </Field>
       </fieldset>
 
-      {/* 5. Comprador (opcional) — ADR-020 pode acrescentar tipo/órgão/UF do documento aqui. */}
+      {/* 5. Comprador — obrigatório para controlado (SNGPC, ADR-020). */}
       <fieldset disabled={busy} className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4" data-section="comprador">
-        <legend className="px-1 text-sm font-semibold text-foreground">Comprador (se não for o paciente)</legend>
-        <Field label="Nome do comprador" error={err("buyer_name")} className="sm:col-span-2">
+        <legend className="px-1 text-sm font-semibold text-foreground">
+          {ruleCtx.controlled ? "Comprador (obrigatório para controlado)" : "Comprador (opcional)"}
+        </legend>
+        <Field label="Nome do comprador" error={err("buyer_name")} required={ruleCtx.controlled} className="sm:col-span-2">
           {(p) => <input {...p} className={inputClass} {...register("buyer_name")} />}
         </Field>
-        <Field label="CPF do comprador" error={err("buyer_document")}>
-          {(p) => <input {...p} inputMode="numeric" maxLength={14} className={inputClass} {...register("buyer_document")} />}
+        <Field label="Tipo do documento" error={err("buyer_document_type")} required={ruleCtx.controlled}>
+          {(p) => (
+            <select {...p} className={inputClass} {...register("buyer_document_type")}>
+              <option value="">Selecione</option>
+              {buyerDocumentTypeSchema.options.map((t) => (
+                <option key={t} value={t}>
+                  {BUYER_DOCUMENT_TYPE_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Número do documento" error={err("buyer_document")} required={ruleCtx.controlled}>
+          {(p) => <input {...p} inputMode={buyerType === "cpf" ? "numeric" : "text"} maxLength={20} className={inputClass} {...register("buyer_document")} />}
+        </Field>
+        <Field label="Órgão expedidor" error={err("buyer_document_issuer")} required={ruleCtx.controlled} hint="Ex.: SSP">
+          {(p) => <input {...p} maxLength={10} className={cn(inputClass, "uppercase")} {...register("buyer_document_issuer")} />}
+        </Field>
+        <Field label="UF do documento" error={err("buyer_document_uf")} required={ruleCtx.controlled}>
+          {(p) => <input {...p} maxLength={2} className={cn(inputClass, "uppercase")} {...register("buyer_document_uf")} />}
         </Field>
       </fieldset>
 

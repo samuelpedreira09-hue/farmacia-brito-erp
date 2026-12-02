@@ -41,7 +41,16 @@ describe("mocks dispensation.* (mesmas regras do ADR-019)", () => {
 
   it("cria pendente (sem baixar estoque); só o RT finaliza e aí baixa por lote", async () => {
     const created = await mockCreateDispensation({
-      prescription: { ...base, patient_document: "52998224725", notification_number: "BA-1" },
+      prescription: {
+        ...base,
+        patient_document: "52998224725",
+        notification_number: "BA-1",
+        buyer_name: "João da Silva",
+        buyer_document: "1234567",
+        buyer_document_type: "rg",
+        buyer_document_issuer: "SSP",
+        buyer_document_uf: "BA",
+      },
       items: [{ product_id: RIVOTRIL.id, quantity: 2 }],
     });
     expect(created.ok).toBe(true);
