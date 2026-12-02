@@ -95,6 +95,13 @@ function useClient(user: string) {
           return json(row.result);
         }
         case "/rest/v1/settings":
+          if (method === "PATCH") {
+            const { sngpc_document_codes } = JSON.parse(String(init?.body));
+            return json(await one(
+              "update settings set sngpc_document_codes = $1::jsonb where id returning pharmacy_cnpj,sngpc_transmitter_cpf,sngpc_document_codes",
+              [JSON.stringify(sngpc_document_codes)],
+            ));
+          }
           return json(await one("select pharmacy_cnpj,sngpc_transmitter_cpf,sngpc_document_codes from settings where id"));
         case "/rest/v1/v_sngpc_movements": {
           if (params.get("select") === "buyer_document_type") {
@@ -232,6 +239,21 @@ it("lista ao RT só os códigos faltantes de tipos de documento usados", async (
       missing: [expect.stringContaining("código de documento RG")],
     },
   });
+});
+
+it("recalcula as pendências e retorna o mesmo formato da consulta após salvar", async () => {
+  await db.query("update settings set sngpc_document_codes = '{}'");
+  useClient(await createUser(db, "admin"));
+  expect(await getSngpcSettings()).toMatchObject({
+    ok: true, data: { missing: [expect.stringContaining("RG")] },
+  });
+  const result = await updateSngpcSettings({ document_codes: { rg: "2" } });
+  expect(result).toEqual({
+    ok: true, data: {
+      pharmacy_cnpj: "00123456000102", transmitter_cpf: "01234567890", document_codes: { rg: "2" }, missing: [],
+    },
+  });
+  expect(await getSngpcSettings()).toEqual(result);
 });
 
 it("grava a data local da NF na entrada manual via RPC nomeada e a exporta", async () => {
