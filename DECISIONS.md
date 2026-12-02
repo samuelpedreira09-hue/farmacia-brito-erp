@@ -139,3 +139,13 @@ Migração `20261203000400_reports.sql` (na branch feat/sngpc-model, porque usa 
 - O convite de usuário (`users.invite`) usa a API admin do Supabase Auth com `SUPABASE_SECRET_KEY` só no servidor. Sem a chave, a action devolve INTERNAL com uma mensagem clara (o usuário ainda não forneceu a chave).
 - Reforço pedido pelo T2: `report_purchase_suggestion` verifica o papel no banco (42501 → FORBIDDEN) e não só na action.
 - Contratos: `api-f3.ts` (`ACTIONS_F3_ADMIN`: audit.list, users.list/invite/update).
+
+## ADR-023 — Exportação do XML do SNGPC · 2026-12-02 · aceito
+Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_codes` (o gerente preenche os códigos de st_TipoDocumento a partir do XSD oficial, que não pôde ser lido automaticamente), tabela `sngpc_exports` (XML guardado; status generated → sent → accepted/rejected; só admin/RT) e view `v_sngpc_movements` (escrituração com NF, fornecedor, receita, comprador e unidade). Contrato: `ACTIONS_F3_SNGPC` em api-f3.ts. Montagem do XML (T2, em TS puro testável) segue `docs/sngpc/layout-v2.md`:
+- Cabeçalho: cnpjEmissor = settings.pharmacy_cnpj; cpfTransmissor = settings.sngpc_transmitter_cpf; dataInicio/dataFim = período (máx. 31 dias).
+- Conversões: classeTerapeutica (antimicrobial 1, controlled 2); unidadeMedidaMedicamento (box 1, bottle 2); tipoReceituario (special_control 1, notification_b 2, notification_special 3, notification_a 4, antimicrobial 5); usoMedicamento (human 1, veterinary 2); sexo (M 1, F 2); unidadeIdade (years 1, months 2); usoProlongado S/N só para antimicrobiano; tipoOperacaoNotaFiscal 1 (compra) nas entradas; motivoPerdaMedicamento = loss_reason_code, e 3 para type expiry; tipoDocumento = settings.sngpc_document_codes[buyer_document_type].
+- Agrupamento: entradas por NF (notaFiscalEntradaMedicamento + N medicamentoEntrada); vendas por dispensação (um saidaMedicamentoVendaAoConsumidor por receita); perdas por (motivo, data).
+- Estornos: um movimento e o seu estorno dentro do período se anulam (nenhum dos dois entra). Estorno de movimento de outro período → aviso (warnings); o RT trata manualmente.
+- Fora do XML de movimentação, com aviso: `adjustment` e `inventory` de controlados (não existe operação equivalente; vão para o XML de inventário) e GLP-1 (não é SNGPC).
+- Validação: faltou CNPJ, CPF do transmissor, registro ANVISA de produto ou código de documento → BUSINESS_RULE listando tudo o que falta; nada é gravado.
+- Codificação: o XML é gerado como texto e convertido para ISO-8859-1 na hora do download. O .zip é montado no servidor com uma dependência a aprovar (ADR à parte) ou no navegador; decidir na implementação (perguntar ao Maestro).

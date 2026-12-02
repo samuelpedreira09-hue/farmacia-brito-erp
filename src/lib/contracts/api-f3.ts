@@ -263,3 +263,66 @@ export const ACTIONS_F3_ADMIN = {
   "users.invite": "src/server/actions/users.ts#inviteUser",
   "users.update": "src/server/actions/users.ts#updateUser",
 } as const;
+
+// =====================================================================
+// SNGPC — exportação (ADR-023). Layout: docs/sngpc/layout-v2.md. Só admin/pharmacist.
+// =====================================================================
+const period31 = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((v) => v.from <= v.to, { path: ["to"], message: "A data final deve ser igual ou posterior à inicial" })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 31, {
+    path: ["to"], message: "O período do SNGPC deve ter no máximo 31 dias",
+  });
+
+/** sngpc.generateMovement — monta o XML (iso-8859-1, urn:sngpc-schema) do período a partir de v_sngpc_movements,
+ *  grava em sngpc_exports e devolve o arquivo. Bloqueia (BUSINESS_RULE, com a lista) se faltar: CPF do transmissor,
+ *  CNPJ da farmácia, código de documento de algum tipo usado, registro ANVISA de algum produto. */
+export const generateSngpcMovementInput = period31;
+export interface SngpcExportRow {
+  id: string;
+  kind: "movement" | "inventory";
+  period_from: string;
+  period_to: string;
+  status: "generated" | "sent" | "accepted" | "rejected";
+  filename: string;
+  movements: number;
+  notes: string | null;
+  created_at: string;
+  created_by_name?: string;
+}
+export interface GenerateSngpcOutput {
+  export: SngpcExportRow;
+  xml: string;          // conteúdo para download (o .zip é montado no navegador ou no servidor; ver ADR-023)
+  warnings: string[];   // ex.: "3 ajustes de inventário de controlados não entram no XML de movimentação"
+}
+
+/** sngpc.generateInventory — XML de inventário (mensagemSNGPCInventario) com o saldo por lote na data. */
+export const generateSngpcInventoryInput = z.object({ date: isoDate });
+
+export const listSngpcExportsInput = pageQuerySchema.extend({ kind: z.enum(["movement", "inventory"]).optional() });
+export type ListSngpcExportsOutput = Page<SngpcExportRow>;
+
+/** sngpc.getXml — devolve o XML guardado de uma exportação (reenvio). */
+export const getSngpcXmlInput = z.object({ id: uuid });
+
+/** sngpc.updateStatus — marca enviado/aceito/rejeitado (o envio à Anvisa é feito pelo RT no portal/API da Anvisa). */
+export const updateSngpcStatusInput = z.object({
+  id: uuid,
+  status: z.enum(["sent", "accepted", "rejected"]),
+  notes: z.string().trim().max(500).optional(),
+});
+
+/** sngpc.updateSettings — só admin: CPF do transmissor e códigos st_TipoDocumento (do XSD oficial). */
+export const updateSngpcSettingsInput = z.object({
+  transmitter_cpf: z.string().trim().regex(/^[0-9]{11}$/, "CPF do transmissor deve ter 11 dígitos").optional(),
+  document_codes: z.record(buyerDocumentTypeSchema, z.string().trim().regex(/^[0-9]{1,2}$/, "Código numérico do SNGPC")).optional(),
+});
+
+export const ACTIONS_F3_SNGPC = {
+  "sngpc.generateMovement": "src/server/actions/sngpc.ts#generateSngpcMovement",
+  "sngpc.generateInventory": "src/server/actions/sngpc.ts#generateSngpcInventory",
+  "sngpc.list": "src/server/actions/sngpc.ts#listSngpcExports",
+  "sngpc.getXml": "src/server/actions/sngpc.ts#getSngpcXml",
+  "sngpc.updateStatus": "src/server/actions/sngpc.ts#updateSngpcStatus",
+  "sngpc.updateSettings": "src/server/actions/sngpc.ts#updateSngpcSettings",
+} as const;
