@@ -90,6 +90,7 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "stock.listMovements": mocks.mockListMovements,
   "stock.writeOffExpired": mocks.mockWriteOffExpired,
   "stock.reverseMovement": mocks.mockReverseMovement,
+  "stock.registerLotMovement": mocks.mockRegisterLotMovement,
   "alerts.list": mocks.mockListAlerts,
   "dashboard.getSummary": mocks.mockGetDashboardSummary,
   "dispensation.create": dispensationMocks.mockCreateDispensation,
