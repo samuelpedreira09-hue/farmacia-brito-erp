@@ -1,12 +1,10 @@
-import { BarChart3 } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { ReportsView } from "@/components/reports/reports-view";
 
 export default function RelatoriosPage() {
   return (
-    <PlaceholderPage
-      title="Relatórios"
-      description="Curva ABC, giro de estoque, perdas por vencimento e sugestão de compra."
-      icon={BarChart3}
-    />
+    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse rounded-xl bg-muted" aria-label="Carregando relatórios" />}>
+      <ReportsView />
+    </Suspense>
   );
 }
