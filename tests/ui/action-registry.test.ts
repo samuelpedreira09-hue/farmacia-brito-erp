@@ -23,6 +23,16 @@ const realUsers = {
   updateUser: vi.fn(async () => ({ ok: true as const, data: "real-update" })),
 };
 vi.mock("@/server/actions/users", () => realUsers);
+const realSngpc = {
+  generateSngpcMovement: vi.fn(async () => ({ ok: true as const, data: "real-movement" })),
+  generateSngpcInventory: vi.fn(async () => ({ ok: true as const, data: "real-inventory" })),
+  listSngpcExports: vi.fn(async () => ({ ok: true as const, data: "real-list" })),
+  getSngpcXml: vi.fn(async () => ({ ok: true as const, data: "real-xml" })),
+  updateSngpcStatus: vi.fn(async () => ({ ok: true as const, data: "real-status" })),
+  updateSngpcSettings: vi.fn(async () => ({ ok: true as const, data: "real-update-settings" })),
+  getSngpcSettings: vi.fn(async () => ({ ok: true as const, data: "real-settings" })),
+};
+vi.mock("@/server/actions/sngpc", () => realSngpc);
 
 const { callAction, isMocked, resolveAction, resolveDataSource, SERVER, UNAVAILABLE_MESSAGE } = await import("@/lib/ui/api");
 const mocks = await import("@/lib/ui/mocks/actions");
@@ -77,18 +87,26 @@ describe("registry de actions (falha fechada)", () => {
     expect(await resolveAction("users.update", "server")).toBe(realUsers.updateUser);
   });
 
-  it("sngpc.* ainda não tem action real: só o mock responde", async () => {
-    const { ACTIONS_F3_SNGPC } = await import("@/lib/contracts");
+  it("sngpc.* apontam para as server actions reais; no modo mock, para os mocks", async () => {
     const adminMocks = await import("@/lib/ui/mocks/admin");
+    expect(await resolveAction("sngpc.generateMovement", "server")).toBe(realSngpc.generateSngpcMovement);
+    expect(await resolveAction("sngpc.generateInventory", "server")).toBe(realSngpc.generateSngpcInventory);
+    expect(await resolveAction("sngpc.list", "server")).toBe(realSngpc.listSngpcExports);
+    expect(await resolveAction("sngpc.getXml", "server")).toBe(realSngpc.getSngpcXml);
+    expect(await resolveAction("sngpc.updateStatus", "server")).toBe(realSngpc.updateSngpcStatus);
+    expect(await resolveAction("sngpc.updateSettings", "server")).toBe(realSngpc.updateSngpcSettings);
+    expect(await resolveAction("sngpc.getSettings", "server")).toBe(realSngpc.getSngpcSettings);
+
+    expect(await resolveAction("sngpc.generateMovement", "mock")).toBe(adminMocks.mockGenerateSngpcMovement);
+    expect(await resolveAction("sngpc.generateInventory", "mock")).toBe(adminMocks.mockGenerateSngpcInventory);
+    expect(await resolveAction("sngpc.list", "mock")).toBe(adminMocks.mockListSngpcExports);
+    expect(await resolveAction("sngpc.getXml", "mock")).toBe(adminMocks.mockGetSngpcXml);
+    expect(await resolveAction("sngpc.updateStatus", "mock")).toBe(adminMocks.mockUpdateSngpcStatus);
     expect(await resolveAction("sngpc.updateSettings", "mock")).toBe(adminMocks.mockUpdateSngpcSettings);
     expect(await resolveAction("sngpc.getSettings", "mock")).toBe(adminMocks.mockGetSngpcSettings);
-    for (const name of Object.keys(ACTIONS_F3_SNGPC) as Name[]) {
-      expect(await resolveAction(name, "server")).toBeNull();
-      expect(await resolveAction(name, "mock")).not.toBeNull();
-    }
   });
 
-  it("todas as actions com action real têm loader no servidor", async () => {
+  it("todas as actions têm loader no servidor", async () => {
     const { ACTIONS, ACTIONS_F2, ACTIONS_F3, ACTIONS_F3_REPORTS, ACTIONS_F3_ADMIN, ACTIONS_F3_SNGPC } =
       await import("@/lib/contracts");
     const expected = new Set([
@@ -97,10 +115,8 @@ describe("registry de actions (falha fechada)", () => {
       ...Object.keys(ACTIONS_F3),
       ...Object.keys(ACTIONS_F3_REPORTS),
       ...Object.keys(ACTIONS_F3_ADMIN),
+      ...Object.keys(ACTIONS_F3_SNGPC),
     ]);
     expect(Object.keys(SERVER).sort()).toEqual([...expected].sort());
-    for (const name of Object.keys(ACTIONS_F3_SNGPC)) {
-      expect(SERVER).not.toHaveProperty(name);
-    }
   });
 });
