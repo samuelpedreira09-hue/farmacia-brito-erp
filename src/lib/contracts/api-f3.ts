@@ -292,7 +292,9 @@ export interface SngpcExportRow {
 }
 export interface GenerateSngpcOutput {
   export: SngpcExportRow;
-  xml: string;          // conteúdo para download (o .zip é montado no navegador ou no servidor; ver ADR-023)
+  xml: string;          // XML em texto (para conferência na tela)
+  /** .zip (ISO-8859-1 dentro) pronto para envio à Anvisa, em base64; o navegador baixa como `${filename}.zip`. */
+  zip_base64: string;
   warnings: string[];   // ex.: "3 ajustes de inventário de controlados não entram no XML de movimentação"
 }
 
@@ -302,7 +304,12 @@ export const generateSngpcInventoryInput = z.object({ date: isoDate });
 export const listSngpcExportsInput = pageQuerySchema.extend({ kind: z.enum(["movement", "inventory"]).optional() });
 export type ListSngpcExportsOutput = Page<SngpcExportRow>;
 
-/** sngpc.getXml — devolve o XML guardado de uma exportação (reenvio). */
+/** sngpc.getXml — devolve o XML guardado e o .zip recalculado a partir dele (reenvio). */
+export interface GetSngpcXmlOutput {
+  filename: string;
+  xml: string;
+  zip_base64: string;
+}
 export const getSngpcXmlInput = z.object({ id: uuid });
 
 /** sngpc.updateStatus — marca enviado/aceito/rejeitado (o envio à Anvisa é feito pelo RT no portal/API da Anvisa). */
@@ -312,10 +319,20 @@ export const updateSngpcStatusInput = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
+/** sngpc.getSettings — só admin/pharmacist: o que já está configurado (para a tela preencher o formulário). */
+export interface SngpcSettingsOutput {
+  pharmacy_cnpj: string | null;
+  transmitter_cpf: string | null;
+  document_codes: Partial<Record<z.infer<typeof buyerDocumentTypeSchema>, string>>;
+  /** O que ainda falta para gerar o XML (ex.: "CNPJ da farmácia", "código do documento RG"). */
+  missing: string[];
+}
+
 /** sngpc.updateSettings — só admin: CPF do transmissor e códigos st_TipoDocumento (do XSD oficial). */
 export const updateSngpcSettingsInput = z.object({
   transmitter_cpf: z.string().trim().regex(/^[0-9]{11}$/, "CPF do transmissor deve ter 11 dígitos").optional(),
-  document_codes: z.record(buyerDocumentTypeSchema, z.string().trim().regex(/^[0-9]{1,2}$/, "Código numérico do SNGPC")).optional(),
+  // Zod 4: z.record(enum) exige TODAS as chaves; partialRecord permite gravar só os tipos informados (achado do T4)
+  document_codes: z.partialRecord(buyerDocumentTypeSchema, z.string().trim().regex(/^[0-9]{1,2}$/, "Código numérico do SNGPC")).optional(),
 });
 
 export const ACTIONS_F3_SNGPC = {
@@ -325,4 +342,5 @@ export const ACTIONS_F3_SNGPC = {
   "sngpc.getXml": "src/server/actions/sngpc.ts#getSngpcXml",
   "sngpc.updateStatus": "src/server/actions/sngpc.ts#updateSngpcStatus",
   "sngpc.updateSettings": "src/server/actions/sngpc.ts#updateSngpcSettings",
+  "sngpc.getSettings": "src/server/actions/sngpc.ts#getSngpcSettings",
 } as const;

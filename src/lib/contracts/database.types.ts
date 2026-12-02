@@ -137,6 +137,7 @@ export interface Database {
           p_supplier_id?: string | null;
           p_invoice_number?: string | null;
           p_nfe_import_id?: string | null;
+          p_invoice_date?: string | null;
         };
         Returns: { lot: Lot; movement: StockMovement; lot_created: boolean };
       };

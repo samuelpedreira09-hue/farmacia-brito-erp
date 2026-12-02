@@ -52,3 +52,17 @@ describe("exportação SNGPC (ADR-023)", () => {
       "insert into sngpc_exports (kind, period_from, period_to, filename, xml) values ('movement', app_today(), app_today(), 'm.xml', '<x/>')"))).rejects.toThrow();
   });
 });
+
+describe("data da NF na entrada manual (0900)", () => {
+  it("a view usa invoice_date quando não há NF-e importada", async () => {
+    const p = (await one<{ id: string }>(
+      "insert into products (name, classification, controlled_list, anvisa_registry) values ('Lexotan', 'controlled', 'B1', '1000000000002') returning id",
+    )).id;
+    await asUser(db, keeper, () =>
+      db.query("select register_entry(p_product_id => $1, p_lot_number => 'LX1', p_expires_on => app_today() + 300, p_quantity => 4, p_reason => 'NF manual', p_unit_cost => 7, p_invoice_number => '555', p_invoice_date => '2026-11-20')", [p]));
+    const r = await asUser(db, rt, () => one<{ invoice_number: string; d: string }>(
+      "select invoice_number, invoice_issued_on::text as d from v_sngpc_movements where product_id = $1", [p]));
+    expect(r).toMatchObject({ invoice_number: "555" });
+    expect(r.d).toBe("2026-11-20"); // sem deslocamento de fuso
+  });
+});
