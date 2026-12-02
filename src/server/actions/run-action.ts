@@ -27,6 +27,10 @@ export class ActionError extends Error {
   }
 }
 
+export function requireAdmin(role: AppRole) {
+  if (role !== "admin") throw new ActionError("FORBIDDEN");
+}
+
 export async function unwrap<T>(request: DatabaseResponse<T> | PromiseLike<DatabaseResponse<T>>): Promise<T> {
   const { data, error } = await request;
   if (error) {
@@ -64,7 +68,10 @@ export async function runAction<S extends z.ZodType, T>(
     if (!role) throw new ActionError("FORBIDDEN");
     return ok(await operation(db, parsed.data, role));
   } catch (error) {
-    if (error instanceof ActionError && error.code !== "INTERNAL") return fail(error.code, error.message);
+    if (error instanceof ActionError) {
+      if (error.code === "INTERNAL") console.error(error);
+      return fail(error.code, error.message);
+    }
     console.error(error);
     return fail("INTERNAL", messages.INTERNAL);
   }
