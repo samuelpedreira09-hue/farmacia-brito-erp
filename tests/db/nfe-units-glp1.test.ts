@@ -78,3 +78,24 @@ describe("GLP-1 no Balcão (ADR-018)", () => {
     ).rejects.toThrow(/exige receita/);
   });
 });
+
+describe("NF-e de controlado entra na embalagem (ADR-020)", () => {
+  it("fator sugerido/corrigido é ignorado: entra quantidade da nota", async () => {
+    const p = (await one<{ id: string }>(
+      "insert into products (name, classification, controlled_list) values ('Rivotril 2mg', 'controlled', 'B1') returning id",
+    )).id;
+    const { r } = await asUser(db, keeper, () =>
+      one<{ r: { items: { id: string }[]; import: { id: string } } }>("select create_nfe_draft($1::jsonb, $2::jsonb) as r", [
+        JSON.stringify({ access_key: "7".repeat(44), number: "90", series: "1", issued_at: "2026-11-28T10:00:00-03:00", supplier_cnpj: "11222333000181" }),
+        JSON.stringify([{ item_number: 1, description: "RIVOTRIL CX", quantity: 3, unit_cost: 30, units_per_package: 30 }]),
+      ]),
+    );
+    await asUser(db, keeper, () => db.query("select confirm_nfe_import($1, $2::jsonb)", [r.import.id, JSON.stringify([
+      { item_id: r.items[0]!.id, product_id: p, lot_number: "RV1", expires_on: "2028-01-01", units_per_package: 30 },
+    ])]));
+    const b = await one<{ balance: number; unit_cost: string }>(
+      "select b.balance, l.unit_cost from lot_balances b join lots l on l.id = b.lot_id where b.product_id = $1", [p]);
+    expect(b.balance).toBe(3);
+    expect(Number(b.unit_cost)).toBe(30);
+  });
+});

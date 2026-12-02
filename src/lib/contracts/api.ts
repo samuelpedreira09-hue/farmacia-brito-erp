@@ -5,7 +5,7 @@
  * Toda action retorna ActionResult<Output>. Dono: Maestro.
  */
 import { z } from "zod";
-import { expiryStatusSchema, movementTypeSchema, productClassSchema } from "./enums";
+import { expiryStatusSchema, lossReasonCodeSchema, movementTypeSchema, productClassSchema } from "./enums";
 import type { LotBalance, Product, ProductStock, StockMovement, Lot } from "./entities";
 import { pageQuerySchema, type Page } from "./result";
 
@@ -68,6 +68,8 @@ export const consumeFefoInput = z.object({
   quantity: qty,
   type: z.enum(["sale", "loss"]),
   reason,
+  /** Motivo oficial (SNGPC) — obrigatório em perda de controlado/antimicrobiano. */
+  loss_reason_code: lossReasonCodeSchema.optional(),
   sale_id: uuid.optional(),
 });
 export type ConsumeFefoInput = z.infer<typeof consumeFefoInput>;
@@ -81,6 +83,8 @@ export const registerLotMovementInput = z.object({
   type: z.enum(["adjustment", "loss", "expiry", "inventory"]),
   quantity: z.number().int().refine((q) => q !== 0, "Quantidade não pode ser zero"), // com sinal
   reason,
+  /** Motivo oficial (SNGPC) — obrigatório em perda de controlado/antimicrobiano. */
+  loss_reason_code: lossReasonCodeSchema.optional(),
 });
 export type RegisterLotMovementInput = z.infer<typeof registerLotMovementInput>;
 

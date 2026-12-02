@@ -108,9 +108,17 @@ Migração `20261203000100_f3_dispensation.sql`, testada em PGlite (`tests/db/f3
 - Escrituração: view `v_controlled_ledger` (movimentos de controlados e antimicrobianos com lote, NF e receita), base do XML do SNGPC (próxima tarefa da F3).
 - Não modelado ainda (perguntar ao RT): limites de quantidade por receita (ex.: 60 dias de tratamento nas listas B/C), receita de outra UF para lista A, dispensação parcial.
 
-## ADR-020 — SNGPC: o que o layout oficial exige do modelo · 2026-12-01 · PROPOSTO (aguarda decisões do usuário/RT)
+## ADR-020 — SNGPC: o que o layout oficial exige do modelo · 2026-12-01 · ACEITO pelo Maestro em 02/12/2026 (usuário pediu para seguir sem ele; recomendação adotada; revisável)
 Referência: `docs/sngpc/layout-v2.md` (Guia SNGPC v2.3 da Anvisa, lido em 01/12/2026). Pontos que mudam o modelo:
 1. **Unidade de escrituração = embalagem** (`st_UnidadeMedidaMedicamento`: 1 caixa, 2 frasco; quantidades inteiras). Proposta: para controlado e antimicrobiano, o estoque é contado na EMBALAGEM. Na importação da NF-e, o fator fica 1 para essas classes, e o produto ganha `sngpc_unit` (caixa/frasco). Fracionamento fica fora (é regime próprio).
 2. **Receita/comprador:** adicionar `usage` (humano/veterinário), `buyer_document_type`, `buyer_document_issuer` e `buyer_document_uf`; tornar obrigatórios os dados do comprador para controlado e os do paciente (nome, idade/unidade, sexo) para antimicrobiano; `prolonged_use` por item de antimicrobiano.
 3. **Enums:** incluir `notification_special` (Notificação de Receita Especial, código 3) e trocar `OTHER` por `RMS` no conselho; motivo de perda com os 9 códigos oficiais.
 4. **Transmissão:** gerar o XML (iso-8859-1, `urn:sngpc-schema`) + .zip; o envio usa a API nova da Anvisa (set/2025). Conferir o XSD vigente na API antes de implementar.
+Implementação (branch `feat/sngpc-model`, migrações `20261203000250_sngpc_enums.sql` + `20261203000300_sngpc_model.sql`):
+- `products.sngpc_unit` (caixa/frasco), com padrão automático "caixa" para controlado e antimicrobiano. Na NF-e, o fator fica forçado a 1 para essas classes (entra a quantidade da nota, em embalagens).
+- Receita: `usage`, `patient_age(_unit)`, `buyer_document_type/issuer/uf`. O documento do comprador deixa de ser só CPF (o SNGPC aceita RG etc.).
+- `create_dispensation`: controlado exige comprador completo; antimicrobiano exige idade e sexo do paciente e `prolonged_use` por item; conselho de controlado humano ∈ {CRM, CRO, CRF, RMS}; uso veterinário só com CRMV; quantidade ≤ 999.
+- `stock_movements.loss_reason_code` (1..9): obrigatório em perda de controlado/antimicrobiano (trigger). `register_movements` aceita o campo.
+- Enums: `notification_special` (C2 → Notificação de Receita Especial) e conselho `OTHER` → `RMS`.
+- Contratos: os campos novos entram como opcionais nos tipos (o banco valida), para não quebrar quem ainda não os envia.
+- O merge no main e a aplicação no Supabase acontecem juntos, depois que o T2 (actions e testes) e o T3B (formulário) se adaptarem.
