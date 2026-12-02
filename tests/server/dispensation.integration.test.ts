@@ -85,8 +85,8 @@ async function useClient(user: string, role: string) {
     };
     const query = {
       select: vi.fn().mockReturnThis(),
-      eq: vi.fn((column: string, value: string) => {
-        filter(column, [value]);
+      eq: vi.fn((column: string, value: string | boolean) => {
+        filter(column, [String(value)]);
         return query;
       }),
       maybeSingle: vi.fn(async () => ({ data: matches[0] ?? null, error: null })),
@@ -111,6 +111,15 @@ async function useClient(user: string, role: string) {
 const prescription = (kind: string, extra: object = {}) => ({
   kind, prescriber_name: "Dra. Ana Souza", prescriber_council: "CRM", prescriber_number: "12345",
   prescriber_uf: "ba", patient_name: "Paciente de teste", prescribed_on: today, ...extra,
+});
+
+it("exige dispensação mesmo quando a saída por FEFO é solicitada diretamente", async () => {
+  const rpc = await useClient(clerk, "clerk");
+  for (const product_id of [b1, glp1, antimicrobial]) {
+    expect(await consumeFefo({ product_id, quantity: 1, type: "sale", reason: "Venda" }))
+      .toMatchObject({ ok: false, error: { code: "RT_REQUIRED" } });
+  }
+  expect(rpc.mock.calls.map(([name]) => name)).not.toContain("register_movements");
 });
 const buyer = {
   buyer_name: "Comprador de teste", buyer_document: "12345678", buyer_document_type: "rg",

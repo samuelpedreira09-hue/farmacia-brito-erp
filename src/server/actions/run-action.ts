@@ -31,6 +31,18 @@ export function requireAdmin(role: AppRole) {
   if (role !== "admin") throw new ActionError("FORBIDDEN");
 }
 
+export function requireStockRole(role: AppRole) {
+  if (role !== "admin" && role !== "pharmacist" && role !== "stock_keeper") {
+    throw new ActionError("FORBIDDEN");
+  }
+}
+
+export function requireCounterRole(role: AppRole) {
+  if (role !== "admin" && role !== "pharmacist" && role !== "clerk") {
+    throw new ActionError("FORBIDDEN");
+  }
+}
+
 export async function unwrap<T>(request: DatabaseResponse<T> | PromiseLike<DatabaseResponse<T>>): Promise<T> {
   const { data, error } = await request;
   if (error) {

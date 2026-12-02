@@ -9,6 +9,12 @@ export type OrderLot = Parameters<typeof planFefo>[0][number] & { product_id: st
 type Demand = { product_id: string; quantity: number };
 type OrderKind = "sale" | "dispensation";
 
+export function requireSellableProduct(product: Pick<OrderProduct, "name" | "classification">) {
+  if (["controlled", "antimicrobial", "glp1"].includes(product.classification)) {
+    throw new ActionError("RT_REQUIRED", `${product.name} exige receita e dispensação pelo farmacêutico RT.`);
+  }
+}
+
 export function planOrderLines(
   items: readonly Demand[], products: readonly OrderProduct[], lots: readonly OrderLot[], today: string, kind: OrderKind,
 ) {
@@ -30,9 +36,7 @@ export function planOrderLines(
       const operation = kind === "sale" ? "venda" : "dispensação";
       throw new ActionError("NOT_FOUND", `Produto da ${operation} não encontrado ou inativo.`);
     }
-    if (kind === "sale" && ["controlled", "antimicrobial", "glp1"].includes(product.classification)) {
-      throw new ActionError("RT_REQUIRED", `${product.name} exige receita e dispensação pelo farmacêutico RT.`);
-    }
+    if (kind === "sale") requireSellableProduct(product);
     const plan = planFefo(byProduct.get(product_id) ?? [], quantity, today);
     if (plan.shortfall > 0) {
       throw new ActionError("INSUFFICIENT_STOCK", `Saldo insuficiente para ${product.name}.`);

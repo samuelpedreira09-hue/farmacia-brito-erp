@@ -3,10 +3,11 @@
 import { cancelDispensationInput, createDispensationInput, finalizeDispensationInput, listDispensationsInput } from "@/lib/contracts";
 import { fetchDispensationPage } from "../dispensation/list";
 import { loadOrderStock, planOrderLines } from "../stock/order";
-import { ActionError, required, runAction, unwrap } from "./run-action";
+import { ActionError, requireCounterRole, required, runAction, unwrap } from "./run-action";
 
 export async function createDispensation(input: unknown) {
-  return runAction(createDispensationInput, input, async (db, { prescription, items }) => {
+  return runAction(createDispensationInput, input, async (db, { prescription, items }, role) => {
+    requireCounterRole(role);
     const { products, lots, today } = await loadOrderStock(db, items);
     const antimicrobialIds = new Set(products.filter(({ classification }) => classification === "antimicrobial").map(({ id }) => id));
     const prolongedUse = new Map<string, boolean | undefined>();
@@ -25,17 +26,22 @@ export async function createDispensation(input: unknown) {
 }
 
 export async function finalizeDispensation(input: unknown) {
-  return runAction(finalizeDispensationInput, input, async (db, { dispensation_id }) =>
-    required(await unwrap(db.rpc("finalize_dispensation", { p_dispensation_id: dispensation_id }))),
-  );
+  return runAction(finalizeDispensationInput, input, async (db, { dispensation_id }, role) => {
+    if (role !== "pharmacist") throw new ActionError("RT_REQUIRED", "Somente o farmacêutico RT pode finalizar a dispensação.");
+    return required(await unwrap(db.rpc("finalize_dispensation", { p_dispensation_id: dispensation_id })));
+  });
 }
 
 export async function cancelDispensation(input: unknown) {
-  return runAction(cancelDispensationInput, input, async (db, { dispensation_id }) =>
-    required(await unwrap(db.rpc("cancel_dispensation", { p_dispensation_id: dispensation_id }))),
-  );
+  return runAction(cancelDispensationInput, input, async (db, { dispensation_id }, role) => {
+    requireCounterRole(role);
+    return required(await unwrap(db.rpc("cancel_dispensation", { p_dispensation_id: dispensation_id })));
+  });
 }
 
 export async function listDispensations(input: unknown) {
-  return runAction(listDispensationsInput, input, fetchDispensationPage);
+  return runAction(listDispensationsInput, input, (db, data, role) => {
+    requireCounterRole(role);
+    return fetchDispensationPage(db, data);
+  });
 }
