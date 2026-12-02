@@ -44,6 +44,7 @@ export function databaseToday(db: DbClient) {
 
 export function registerEntryMovement(db: DbClient, input: RegisterEntryInput) {
   return unwrap(db.rpc("register_entry", {
+    ...(input.invoice_date !== undefined ? { p_invoice_date: input.invoice_date } : {}),
     p_product_id: input.product_id,
     p_lot_number: input.lot_number,
     p_expires_on: input.expires_on,
