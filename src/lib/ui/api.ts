@@ -13,15 +13,20 @@ import {
   type CreateDispensationOutput,
   type Dispensation,
   type FinalizeDispensationOutput,
+  type GenerateSngpcOutput,
   type ListDispensationsOutput,
+  type ListSngpcExportsOutput,
   type LossRow,
   type PurchaseSuggestionRow,
+  type SngpcExportRow,
   type TurnoverRow,
 } from "@/lib/contracts";
+import * as adminMocks from "./mocks/admin";
 import * as dispensationMocks from "./mocks/dispensation";
 import * as reportMocks from "./mocks/reports";
 import * as mocks from "./mocks/actions";
 import { mockSearchProducts } from "./mocks/products";
+import type { SngpcSettingsOutput, SngpcXmlOutput } from "./mocks/admin";
 
 type AuthActions = typeof import("@/server/actions/auth");
 type ProductActions = typeof import("@/server/actions/products");
@@ -32,6 +37,8 @@ type DashboardActions = typeof import("@/server/actions/dashboard");
 type NfeActions = typeof import("@/server/actions/nfe");
 type SalesActions = typeof import("@/server/actions/sales");
 type InventoryActions = typeof import("@/server/actions/inventory");
+type AuditActions = typeof import("@/server/actions/audit");
+type UserActions = typeof import("@/server/actions/users");
 
 /** Tipo de saída (T de ActionResult<T>) inferido da própria server action — mock e tela seguem o real. */
 type Out<F> = F extends (...args: never[]) => Promise<ActionResult<infer T>> ? T : never;
@@ -79,6 +86,17 @@ export interface ActionOutputs {
   "reports.turnover": TurnoverRow[];
   "reports.losses": LossRow[];
   "reports.purchaseSuggestion": PurchaseSuggestionRow[];
+  // F3 (api-f3.ts, admin/SNGPC): audit.list e users.* têm action real; os sngpc.* ainda só mock.
+  "audit.list": Out<AuditActions["listAudit"]>;
+  "users.list": Out<UserActions["listUsers"]>;
+  "users.invite": Out<UserActions["inviteUser"]>;
+  "users.update": Out<UserActions["updateUser"]>;
+  "sngpc.generateMovement": GenerateSngpcOutput;
+  "sngpc.generateInventory": GenerateSngpcOutput;
+  "sngpc.list": ListSngpcExportsOutput;
+  "sngpc.getXml": SngpcXmlOutput;
+  "sngpc.updateStatus": SngpcExportRow;
+  "sngpc.updateSettings": SngpcSettingsOutput;
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -111,6 +129,16 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "reports.turnover": reportMocks.mockReportTurnover,
   "reports.losses": reportMocks.mockReportLosses,
   "reports.purchaseSuggestion": reportMocks.mockReportPurchaseSuggestion,
+  "audit.list": adminMocks.mockListAudit,
+  "users.list": adminMocks.mockListUsers,
+  "users.invite": adminMocks.mockInviteUser,
+  "users.update": adminMocks.mockUpdateUser,
+  "sngpc.generateMovement": adminMocks.mockGenerateSngpcMovement,
+  "sngpc.generateInventory": adminMocks.mockGenerateSngpcInventory,
+  "sngpc.list": adminMocks.mockListSngpcExports,
+  "sngpc.getXml": adminMocks.mockGetSngpcXml,
+  "sngpc.updateStatus": adminMocks.mockUpdateSngpcStatus,
+  "sngpc.updateSettings": adminMocks.mockUpdateSngpcSettings,
 };
 
 const auth = () => import("@/server/actions/auth");
@@ -122,6 +150,8 @@ const sales = () => import("@/server/actions/sales");
 const inventory = () => import("@/server/actions/inventory");
 const dispensation = () => import("@/server/actions/dispensation");
 const reports = () => import("@/server/actions/reports");
+const audit = () => import("@/server/actions/audit");
+const users = () => import("@/server/actions/users");
 
 /** Server actions reais (src/server/actions). */
 export const SERVER: { [K in ActionName]?: Loader<K> } = {
@@ -165,6 +195,10 @@ export const SERVER: { [K in ActionName]?: Loader<K> } = {
   "reports.turnover": async () => (await reports()).reportTurnover,
   "reports.losses": async () => (await reports()).reportLosses,
   "reports.purchaseSuggestion": async () => (await reports()).reportPurchaseSuggestion,
+  "audit.list": async () => (await audit()).listAudit,
+  "users.list": async () => (await users()).listUsers,
+  "users.invite": async () => (await users()).inviteUser,
+  "users.update": async () => (await users()).updateUser,
 };
 
 export const UNAVAILABLE_MESSAGE = "Função indisponível";

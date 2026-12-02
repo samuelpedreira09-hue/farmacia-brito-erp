@@ -13,6 +13,16 @@ const realDispensation = {
   listDispensations: vi.fn(async () => ({ ok: true as const, data: null })),
 };
 vi.mock("@/server/actions/dispensation", () => realDispensation);
+const realAudit = {
+  listAudit: vi.fn(async () => ({ ok: true as const, data: "real-audit" })),
+};
+vi.mock("@/server/actions/audit", () => realAudit);
+const realUsers = {
+  listUsers: vi.fn(async () => ({ ok: true as const, data: "real-users" })),
+  inviteUser: vi.fn(async () => ({ ok: true as const, data: "real-invite" })),
+  updateUser: vi.fn(async () => ({ ok: true as const, data: "real-update" })),
+};
+vi.mock("@/server/actions/users", () => realUsers);
 
 const { callAction, isMocked, resolveAction, resolveDataSource, SERVER, UNAVAILABLE_MESSAGE } = await import("@/lib/ui/api");
 const mocks = await import("@/lib/ui/mocks/actions");
@@ -60,14 +70,36 @@ describe("registry de actions (falha fechada)", () => {
     expect(await resolveAction("dispensation.create", "mock")).toBe(dispMocks.mockCreateDispensation);
   });
 
-  it("todas as actions do contrato têm loader no servidor", async () => {
-    const { ACTIONS, ACTIONS_F2, ACTIONS_F3, ACTIONS_F3_REPORTS } = await import("@/lib/contracts");
+  it("audit.list e users.* (F3) apontam para as server actions reais", async () => {
+    expect(await resolveAction("audit.list", "server")).toBe(realAudit.listAudit);
+    expect(await resolveAction("users.list", "server")).toBe(realUsers.listUsers);
+    expect(await resolveAction("users.invite", "server")).toBe(realUsers.inviteUser);
+    expect(await resolveAction("users.update", "server")).toBe(realUsers.updateUser);
+  });
+
+  it("sngpc.* ainda não tem action real: só o mock responde", async () => {
+    const { ACTIONS_F3_SNGPC } = await import("@/lib/contracts");
+    const adminMocks = await import("@/lib/ui/mocks/admin");
+    expect(await resolveAction("sngpc.updateSettings", "mock")).toBe(adminMocks.mockUpdateSngpcSettings);
+    for (const name of Object.keys(ACTIONS_F3_SNGPC) as Name[]) {
+      expect(await resolveAction(name, "server")).toBeNull();
+      expect(await resolveAction(name, "mock")).not.toBeNull();
+    }
+  });
+
+  it("todas as actions com action real têm loader no servidor", async () => {
+    const { ACTIONS, ACTIONS_F2, ACTIONS_F3, ACTIONS_F3_REPORTS, ACTIONS_F3_ADMIN, ACTIONS_F3_SNGPC } =
+      await import("@/lib/contracts");
     const expected = new Set([
       ...Object.keys(ACTIONS),
       ...Object.keys(ACTIONS_F2),
       ...Object.keys(ACTIONS_F3),
       ...Object.keys(ACTIONS_F3_REPORTS),
+      ...Object.keys(ACTIONS_F3_ADMIN),
     ]);
     expect(Object.keys(SERVER).sort()).toEqual([...expected].sort());
+    for (const name of Object.keys(ACTIONS_F3_SNGPC)) {
+      expect(SERVER).not.toHaveProperty(name);
+    }
   });
 });
