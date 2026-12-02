@@ -32,6 +32,8 @@ export const profileSchema = z.object({
   role: appRoleSchema,
   crf_number: z.string().nullable(),
   crf_uf: ufSchema.nullable(),
+  /** Copiado do auth.users (ADR-022). */
+  email: z.string().nullable().optional(),
   active: z.boolean(),
   created_at: isoDateTime,
   updated_at: isoDateTime,

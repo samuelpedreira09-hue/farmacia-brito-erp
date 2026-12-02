@@ -24,6 +24,7 @@ export default defineConfig({
           environment: "jsdom",
           include: ["src/**/*.test.tsx", "tests/ui/**/*.test.tsx"],
           setupFiles: ["./tests/setup-dom.ts"],
+          testTimeout: 15_000, // jsdom + userEvent sob carga paralela passa de 5 s (controlled.test.tsx)
         },
       },
     ],

@@ -186,7 +186,13 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - arquivos permitidos: src/app/(app)/relatorios/**, src/components/reports/**, src/lib/ui/mocks/reports.ts, src/lib/ui/api.ts (só MOCKS/tipos de reports.*), tests/ui/reports*.test.tsx
 - critério de aceite: testes dom (ABC: classes e % acumulado; período inválido bloqueia; sugestão: CSV com BOM e ;; estados loading/erro); typecheck/lint/test com exit 0 (a branch base ainda tem 2 erros de OTHER em new-dispensation.tsx/mocks/dispensation.ts que o T3B corrige; não mexa neles; reporte só se surgirem erros NOVOS).
 - depende de: contrato 638566b
-[F3-T2-03] [T2] [todo] Actions dos relatórios
+[F3-T2-03] [T2] [review] Actions dos relatórios (APROVADO em 4891f39; merge junto com as telas do T4)
+[F3-T2-04] [T2] [todo] Actions de Auditoria e Usuários
+- contexto: contrato no fim de api-f3.ts (ACTIONS_F3_ADMIN), ADR-022, migrações 0600/0700 (no main e no Supabase). `audit.list` (v_audit_rows, paginação no banco, filtros tables/actions/changed_by/record_id/from/to; q via search_text; só admin → os demais FORBIDDEN). `users.list` (v_user_rows; só admin), `users.update` (profiles; repasse da mensagem do banco para "último gerente"; papel/ativo só admin → trigger), `users.invite`: cria pelo Supabase Auth Admin (`auth.admin.inviteUserByEmail`) com um client de servidor que usa `process.env.SUPABASE_SECRET_KEY` (arquivo novo src/server/supabase-admin.ts, `import "server-only"`; NUNCA expor ao cliente); depois insere o profile (role, full_name, crf, email). Sem a chave → INTERNAL "Convite indisponível: configure a chave secreta do Supabase no servidor." Se o insert do perfil falhar, desfaça o usuário do Auth (deleteUser) para não deixar órfão.
+- arquivos permitidos: src/server/**, tests/server/**
+- critério de aceite: integração em PGlite (audit.list por admin e FORBIDDEN para clerk; users.update rebaixando o último admin → BUSINESS_RULE; invite sem chave → INTERNAL; invite com client admin mockado cria perfil e desfaz em falha); suíte verde.
+- depende de: contratos 366e4e0 + tipos cfa805e
+
 - contexto: `reports.abc`, `reports.turnover`, `reports.losses`, `reports.purchaseSuggestion` em src/server/actions/reports.ts, chamando rpc report_* (migração 20261203000400, ADR-021) e validando com os schemas do contrato (api-f3.ts, fim do arquivo). numeric → number. Papéis: admin e pharmacist veem tudo; os demais também podem ler (RLS já limita), mas a sugestão de compra é para admin/pharmacist/stock_keeper → FORBIDDEN para clerk.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: integração em PGlite (ABC com 3 produtos; período invertido → VALIDATION; clerk na sugestão → FORBIDDEN); suíte verde.
