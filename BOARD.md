@@ -157,7 +157,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 ## F3 — Controlados, Relatórios, Usuários, Auditoria (em preparação)
 [F3-T1-01] [T1] [done] Dispensação: migração 20261203000100 + contrato api-f3.ts (ADR-019), no main e no Supabase
 [F3-T1-02] [T1] [doing] SNGPC: modelo (ADR-020) na branch feat/sngpc-model (a97fc24; aplica no Supabase junto com o merge); próximos: XML de exportação (mapeamento st_TipoDocumento pendente do XSD oficial), Relatórios, Usuários/permissões, Auditoria
-[F3-T2-02] [T2] [todo] Adaptar o backend ao modelo SNGPC (ADR-020)
+[F3-T2-02] [T2] [review] (APROVADO; commit autorizado sem typecheck isolado — 2 erros OTHER da F3-T3-02) Adaptar o backend ao modelo SNGPC (ADR-020)
 - contexto: faça `git merge feat/sngpc-model` (a97fc24, branch do Maestro). Ajuste: (a) tests/server/dispensation.integration.test.ts e as fixtures para os campos novos (controlado → comprador completo: buyer_name, buyer_document, buyer_document_type semântico, buyer_document_issuer, buyer_document_uf; antimicrobiano → patient_age + patient_age_unit + patient_sex e prolonged_use por item; conselho RMS no lugar de OTHER); (b) `dispensation.create` repassa prolonged_use de cada item em p_lines; (c) `stock.registerLotMovement` e `stock.consumeFefo` repassam loss_reason_code; perda de controlado/antimicrobiano sem motivo → BUSINESS_RULE com a mensagem do banco; (d) `products.*` aceitam/retornam sngpc_unit.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: suíte completa verde NA BRANCH feat/backend com a feat/sngpc-model mesclada; testes novos para comprador obrigatório (controlado), idade/sexo (antimicrobiano), loss_reason_code.
