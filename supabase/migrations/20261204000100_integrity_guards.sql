@@ -99,6 +99,13 @@ revoke all on function public.register_sale_impl(jsonb), public.cancel_sale_impl
   public.cancel_dispensation_impl(uuid), public.record_inventory_count_impl(uuid, uuid, integer),
   public.close_inventory_impl(uuid), public.confirm_nfe_import_impl(uuid, jsonb)
   from public, anon;
+revoke all on function public.register_sale(jsonb), public.cancel_sale(uuid, text),
+  public.create_dispensation(jsonb, jsonb), public.finalize_dispensation(uuid),
+  public.cancel_dispensation(uuid), public.record_inventory_count(uuid, uuid, integer),
+  public.close_inventory(uuid), public.confirm_nfe_import(uuid, jsonb)
+  from public, anon;
+-- (o Supabase concede EXECUTE a anon por padrão em funções novas)
+revoke all on function public.app_trusted_op() from public, anon;
 grant execute on function public.register_sale(jsonb), public.cancel_sale(uuid, text),
   public.create_dispensation(jsonb, jsonb), public.finalize_dispensation(uuid),
   public.cancel_dispensation(uuid), public.record_inventory_count(uuid, uuid, integer),
