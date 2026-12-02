@@ -47,7 +47,11 @@ describe("escrita direta bloqueada (ADR-026)", () => {
     await asUser(db, keeper, () => db.query("insert into inventory_counts (description) values ('Balanço')"));
     const n = (await one<{ id: string }>(
       "insert into nfe_imports (access_key, number, series, supplier_cnpj, issued_at, parsed, created_by) values ('1'||repeat('0',43), '1', '1', '11222333000181', now(), '{}', $1) returning id", [keeper])).id;
+    await expect(asUser(db, keeper, () => db.query("update nfe_imports set status = 'cancelled', number = '9' where id = $1", [n])))
+      .rejects.toThrow(/fluxo oficial/);
     await asUser(db, keeper, () => db.query("update nfe_imports set status = 'cancelled' where id = $1", [n]));
+    await expect(asUser(db, keeper, () => db.query("insert into nfe_imports (access_key, number, series, supplier_cnpj, issued_at, parsed) values ('2'||repeat('0',43), '1', '1', '11222333000181', now(), '{}')")))
+      .rejects.toThrow(/fluxo oficial/);
   });
 });
 
