@@ -3,7 +3,7 @@
  * Toda action retorna ActionResult<Output>. Dono: Maestro.
  */
 import { z } from "zod";
-import { buyerDocumentTypeSchema, medicationUsageSchema, prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
+import { appRoleSchema, buyerDocumentTypeSchema, medicationUsageSchema, prescriberCouncilSchema, prescriptionKindSchema } from "./enums";
 import type { Dispensation, DispensationItem, Prescription, Sale, StockMovement } from "./entities";
 import { pageQuerySchema, type Page } from "./result";
 
@@ -170,4 +170,96 @@ export const ACTIONS_F3_REPORTS = {
   "reports.turnover": "src/server/actions/reports.ts#reportTurnover",
   "reports.losses": "src/server/actions/reports.ts#reportLosses",
   "reports.purchaseSuggestion": "src/server/actions/reports.ts#reportPurchaseSuggestion",
+} as const;
+
+// =====================================================================
+// Auditoria (ADR-022) — v_audit_rows (só admin lê; RLS). Tela: /configuracoes/auditoria.
+// =====================================================================
+export const auditTableSchema = z.enum([
+  "profiles", "settings", "products", "lots", "stock_movements", "suppliers", "nfe_imports",
+  "sales", "prescriptions", "dispensations", "dispensation_items", "inventory_counts", "inventory_count_items",
+]);
+export const listAuditInput = pageQuerySchema.extend({
+  tables: z.array(auditTableSchema).optional(),
+  actions: z.array(z.enum(["INSERT", "UPDATE", "DELETE"])).optional(),
+  changed_by: uuid.optional(),
+  record_id: z.string().max(64).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+});
+export type ListAuditInput = z.infer<typeof listAuditInput>;
+export interface AuditRow {
+  id: number;
+  table_name: string;
+  record_id: string;
+  action: "INSERT" | "UPDATE" | "DELETE";
+  changed_at: string;
+  changed_by: string | null;
+  changed_by_name: string; // "Sistema" quando não há usuário (carga/seed)
+  changed_fields: string[]; // só em UPDATE
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+}
+export type ListAuditOutput = Page<AuditRow>;
+
+// =====================================================================
+// Usuários e permissões (ADR-022) — só admin. Tela: /configuracoes/usuarios.
+// =====================================================================
+export const listUsersInput = pageQuerySchema.extend({
+  roles: z.array(appRoleSchema).optional(),
+  active: z.boolean().optional(),
+});
+export interface UserRow {
+  id: string;
+  full_name: string;
+  email: string | null;
+  role: z.infer<typeof appRoleSchema>;
+  active: boolean;
+  crf_number: string | null;
+  crf_uf: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export type ListUsersOutput = Page<UserRow>;
+
+const crfFields = {
+  crf_number: z.string().trim().regex(/^[0-9]{3,8}$/, "CRF inválido").optional(),
+  crf_uf: z.string().trim().regex(/^[A-Za-z]{2}$/, "UF inválida").optional(),
+};
+const pharmacistNeedsCrf = <T extends z.ZodType<{ role?: string; crf_number?: string; crf_uf?: string }>>(s: T) =>
+  s.refine((v) => v.role !== "pharmacist" || (!!v.crf_number && !!v.crf_uf), {
+    path: ["crf_number"],
+    message: "Farmacêutico RT exige CRF e UF",
+  });
+
+/** users.invite — cria o usuário no Supabase Auth (convite por e-mail) + perfil. Exige SUPABASE_SECRET_KEY no servidor;
+ *  sem ela → INTERNAL "Convite indisponível: configure a chave secreta do Supabase no servidor." */
+export const inviteUserInput = pharmacistNeedsCrf(
+  z.object({
+    email: z.email("Informe um e-mail válido"),
+    full_name: z.string().trim().min(3, "Informe o nome completo").max(120),
+    role: appRoleSchema,
+    ...crfFields,
+  }),
+);
+export type InviteUserInput = z.infer<typeof inviteUserInput>;
+
+/** users.update — papel, ativo, nome, CRF. O banco recusa rebaixar/desativar o último gerente ativo (BUSINESS_RULE). */
+export const updateUserInput = pharmacistNeedsCrf(
+  z.object({
+    id: uuid,
+    full_name: z.string().trim().min(3).max(120).optional(),
+    role: appRoleSchema.optional(),
+    active: z.boolean().optional(),
+    ...crfFields,
+  }),
+);
+export type UpdateUserInput = z.infer<typeof updateUserInput>;
+export type UserMutationOutput = UserRow;
+
+export const ACTIONS_F3_ADMIN = {
+  "audit.list": "src/server/actions/audit.ts#listAudit",
+  "users.list": "src/server/actions/users.ts#listUsers",
+  "users.invite": "src/server/actions/users.ts#inviteUser",
+  "users.update": "src/server/actions/users.ts#updateUser",
 } as const;

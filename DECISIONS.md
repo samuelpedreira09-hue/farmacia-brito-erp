@@ -132,3 +132,10 @@ Migração `20261203000400_reports.sql` (na branch feat/sngpc-model, porque usa 
 - `report_purchase_suggestion(cover_days=30, history_days=90)`: ceil(mínimo + média diária × cobertura − saldo vendável), só os > 0, com o fornecedor e o custo do último lote.
 
 - Lição (02/12/2026): os default privileges da 0600 não cobrem funções criadas por outro papel (ex.: via MCP). Toda função de TRIGGER nova precisa de `revoke all on function ... from public, anon, authenticated` na própria migração (0500 corrigiu as duas da F3) e de uma checagem em tests/db/grants.test.ts.
+
+## ADR-022 — Auditoria e Usuários (F3) · 2026-12-02 · aceito
+- `v_audit_rows` (migração 0600): o log imutável em forma legível. Autor ("Sistema" quando não há usuário), `changed_fields` (chaves alteradas em UPDATE, ignorando updated_at e as colunas geradas), dados antes/depois e `search_text`. Só admin lê (RLS do audit_log).
+- Usuários (0700): `profiles.email` (backfill do auth.users + trigger que copia o e-mail em todo perfil novo); `v_user_rows`; trava `profiles_last_admin_guard`, que não deixa rebaixar nem desativar o último gerente ativo.
+- O convite de usuário (`users.invite`) usa a API admin do Supabase Auth com `SUPABASE_SECRET_KEY` só no servidor. Sem a chave, a action devolve INTERNAL com uma mensagem clara (o usuário ainda não forneceu a chave).
+- Reforço pedido pelo T2: `report_purchase_suggestion` verifica o papel no banco (42501 → FORBIDDEN) e não só na action.
+- Contratos: `api-f3.ts` (`ACTIONS_F3_ADMIN`: audit.list, users.list/invite/update).
