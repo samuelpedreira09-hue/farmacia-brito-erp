@@ -8,13 +8,18 @@
  */
 import {
   fail,
+  type AbcRow,
   type ActionResult,
   type CreateDispensationOutput,
   type Dispensation,
   type FinalizeDispensationOutput,
   type ListDispensationsOutput,
+  type LossRow,
+  type PurchaseSuggestionRow,
+  type TurnoverRow,
 } from "@/lib/contracts";
 import * as dispensationMocks from "./mocks/dispensation";
+import * as reportMocks from "./mocks/reports";
 import * as mocks from "./mocks/actions";
 import { mockSearchProducts } from "./mocks/products";
 
@@ -69,6 +74,11 @@ export interface ActionOutputs {
   "dispensation.finalize": FinalizeDispensationOutput;
   "dispensation.cancel": Dispensation;
   "dispensation.list": ListDispensationsOutput;
+  // F3 (api-f3.ts, relatórios): agregados calculados pelas RPCs report_* (ADR-021).
+  "reports.abc": AbcRow[];
+  "reports.turnover": TurnoverRow[];
+  "reports.losses": LossRow[];
+  "reports.purchaseSuggestion": PurchaseSuggestionRow[];
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -96,6 +106,10 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "dispensation.finalize": dispensationMocks.mockFinalizeDispensation,
   "dispensation.cancel": dispensationMocks.mockCancelDispensation,
   "dispensation.list": dispensationMocks.mockListDispensations,
+  "reports.abc": reportMocks.mockReportAbc,
+  "reports.turnover": reportMocks.mockReportTurnover,
+  "reports.losses": reportMocks.mockReportLosses,
+  "reports.purchaseSuggestion": reportMocks.mockReportPurchaseSuggestion,
 };
 
 const auth = () => import("@/server/actions/auth");
