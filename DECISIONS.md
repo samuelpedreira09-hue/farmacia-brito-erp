@@ -123,3 +123,10 @@ Implementação (branch `feat/sngpc-model`, migrações `20261203000250_sngpc_en
 - Contratos: os campos novos entram como opcionais nos tipos (o banco valida), para não quebrar quem ainda não os envia.
 - O merge no main e a aplicação no Supabase acontecem juntos, depois que o T2 (actions e testes) e o T3B (formulário) se adaptarem.
 - **Tipo do documento do comprador:** guardado como valor semântico (rg, cpf, cnh, passport, professional_id, other). O XSD oficial (`sngpcSimpleTypes.xsd`, st_TipoDocumento) respondeu 403 ao acesso automático. O mapeamento para o código numérico do SNGPC fica pendente até alguém baixar o XSD pelo navegador (fonte secundária indica 2 = carteira de identidade, NÃO confirmado).
+
+## ADR-021 — Relatórios (F3) · 2026-12-02 · aceito
+Migração `20261203000400_reports.sql` (na branch feat/sngpc-model, porque usa `loss_reason_code`), testada em `tests/db/f3-reports.test.ts`; contrato em `api-f3.ts` (`ACTIONS_F3_REPORTS`). Funções só de leitura, security invoker:
+- `report_abc(from, to)`: faturamento das vendas concluídas no período; A = até 80% acumulado, B = até 95%, C = resto.
+- `report_turnover(from, to)`: unidades vendidas, saldo vendável, venda média diária, cobertura (dias) e giro (vendido ÷ saldo atual, uma aproximação documentada).
+- `report_losses(from, to)`: perda + vencimento por mês, produto e motivo, valorizados pelo custo do lote (ou do cadastro).
+- `report_purchase_suggestion(cover_days=30, history_days=90)`: ceil(mínimo + média diária × cobertura − saldo vendável), só os > 0, com o fornecedor e o custo do último lote.
