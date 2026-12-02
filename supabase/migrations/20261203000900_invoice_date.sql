@@ -4,10 +4,11 @@
 -- =====================================================================
 alter table public.lots add column invoice_date date;
 
--- register_entry ganha p_invoice_date (assinatura nova: drop + create; grants refeitos)
-drop function public.register_entry(uuid, text, date, integer, text, date, numeric, uuid, text, uuid);
+-- register_entry: NOVA sobrecarga com p_invoice_date OBRIGATÓRIO (sem DROP: operação não destrutiva).
+-- Chamada nomeada sem p_invoice_date → versão antiga; com p_invoice_date → esta. Posicional (uuid primeiro) → sempre a antiga.
 
 create or replace function public.register_entry(
+  p_invoice_date    date,  -- PRIMEIRO: chamada posicional antiga (uuid primeiro) nunca casa com esta versão
   p_product_id      uuid,
   p_lot_number      text,
   p_expires_on      date,
@@ -17,8 +18,7 @@ create or replace function public.register_entry(
   p_unit_cost       numeric default null,
   p_supplier_id     uuid default null,
   p_invoice_number  text default null,
-  p_nfe_import_id   uuid default null,
-  p_invoice_date    date default null
+  p_nfe_import_id   uuid default null
 ) returns jsonb
 language plpgsql security invoker set search_path = public as $$
 declare
@@ -68,8 +68,8 @@ begin
   return jsonb_build_object('lot', to_jsonb(v_lot), 'movement', to_jsonb(v_mov), 'lot_created', v_created);
 end $$;
 
-revoke all on function public.register_entry(uuid, text, date, integer, text, date, numeric, uuid, text, uuid, date) from public, anon;
-grant execute on function public.register_entry(uuid, text, date, integer, text, date, numeric, uuid, text, uuid, date) to authenticated;
+revoke all on function public.register_entry(date, uuid, text, date, integer, text, date, numeric, uuid, text, uuid) from public, anon;
+grant execute on function public.register_entry(date, uuid, text, date, integer, text, date, numeric, uuid, text, uuid) to authenticated;
 
 -- A view do SNGPC usa a data da NF-e importada ou, na falta, a data informada na entrada manual
 create or replace view public.v_sngpc_movements with (security_invoker = true) as

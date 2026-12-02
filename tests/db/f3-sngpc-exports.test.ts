@@ -59,7 +59,7 @@ describe("data da NF na entrada manual (0900)", () => {
       "insert into products (name, classification, controlled_list, anvisa_registry) values ('Lexotan', 'controlled', 'B1', '1000000000002') returning id",
     )).id;
     await asUser(db, keeper, () =>
-      db.query("select register_entry($1, 'LX1', app_today() + 300, 4, 'NF manual', null, 7, null, '555', null, '2026-11-20')", [p]));
+      db.query("select register_entry(p_product_id => $1, p_lot_number => 'LX1', p_expires_on => app_today() + 300, p_quantity => 4, p_reason => 'NF manual', p_unit_cost => 7, p_invoice_number => '555', p_invoice_date => '2026-11-20')", [p]));
     const r = await asUser(db, rt, () => one<{ invoice_number: string; d: string }>(
       "select invoice_number, invoice_issued_on::text as d from v_sngpc_movements where product_id = $1", [p]));
     expect(r).toMatchObject({ invoice_number: "555" });
