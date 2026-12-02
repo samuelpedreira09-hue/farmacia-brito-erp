@@ -13,11 +13,24 @@ vi.mock("@/lib/ui/api", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const { MOCK_USER_ROWS, mockUpdateSngpcSettings, resetAdminMocks } = await import("@/lib/ui/mocks/admin");
+const { MOCK_USER_ROWS, mockGetSngpcSettings, mockUpdateSngpcSettings, resetAdminMocks } = await import(
+  "@/lib/ui/mocks/admin"
+);
 const { resetMockSession, setMockRole } = await import("@/lib/ui/mocks/actions");
 const SngpcPage = (await import("@/app/(app)/configuracoes/sngpc/page")).default;
 
-const SAVED = { transmitter_cpf: "12345678901", document_codes: { rg: "2" } };
+const CURRENT = {
+  pharmacy_cnpj: "12345678000199",
+  transmitter_cpf: null,
+  document_codes: {},
+  missing: ["CPF do transmissor"],
+};
+const SAVED = {
+  pharmacy_cnpj: "12345678000199",
+  transmitter_cpf: "12345678901",
+  document_codes: { rg: "2" },
+  missing: [],
+};
 
 function sessionResult(role: AppRole) {
   const user = MOCK_USER_ROWS[0]!;
@@ -33,6 +46,7 @@ function sessionResult(role: AppRole) {
 
 function defaultAction(name: string): Promise<ActionResult<unknown>> {
   if (name === "auth.getSession") return Promise.resolve(sessionResult("admin"));
+  if (name === "sngpc.getSettings") return Promise.resolve({ ok: true, data: CURRENT });
   if (name === "sngpc.updateSettings") return Promise.resolve({ ok: true, data: SAVED });
   return Promise.resolve({ ok: false, error: { code: "INTERNAL", message: `Action inesperada: ${name}` } });
 }
@@ -65,6 +79,29 @@ describe("Configurações do SNGPC", { timeout: 15_000 }, () => {
 
     expect(await screen.findByText("CPF do transmissor deve ter 11 dígitos")).toBeInTheDocument();
     expect(callAction).not.toHaveBeenCalledWith("sngpc.updateSettings", expect.anything());
+  });
+
+  it("carrega os valores atuais e mostra as pendências para gerar o XML", async () => {
+    callAction.mockImplementation(async (name) => {
+      if (name === "sngpc.getSettings") {
+        return {
+          ok: true,
+          data: {
+            ...CURRENT,
+            transmitter_cpf: "12345678901",
+            document_codes: { rg: "2" },
+            missing: ["Código do documento CPF"],
+          },
+        };
+      }
+      return defaultAction(name);
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText("CPF do transmissor")).toHaveValue("12345678901"));
+    expect(screen.getByLabelText("RG (carteira de identidade)")).toHaveValue("2");
+    expect(await screen.findByText("Pendências para gerar o XML")).toBeInTheDocument();
+    expect(screen.getByText("Código do documento CPF")).toBeInTheDocument();
   });
 
   it("salva o CPF e os códigos preenchidos, ignorando os vazios", async () => {
@@ -117,6 +154,15 @@ describe("Configurações do SNGPC", { timeout: 15_000 }, () => {
 
   it("mock valida o contrato e só admin altera as configurações", async () => {
     resetAdminMocks();
+    expect(await mockGetSngpcSettings()).toMatchObject({
+      ok: true,
+      data: {
+        pharmacy_cnpj: "12345678000199",
+        transmitter_cpf: null,
+        document_codes: {},
+        missing: expect.arrayContaining(["CPF do transmissor", "Código do documento RG (carteira de identidade)"]),
+      },
+    });
     expect(await mockUpdateSngpcSettings({})).toMatchObject({
       ok: false,
       error: { code: "VALIDATION", message: "Informe o CPF do transmissor ou ao menos um código de documento." },

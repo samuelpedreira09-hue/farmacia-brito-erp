@@ -38,6 +38,15 @@ const PRODUCT = {
   stock: { product_id: "10000000-0000-4000-8000-000000000001", total_balance: 12, sellable_balance: 12, next_expiry: "2027-01-01", min_stock: 20, below_min: true },
 };
 
+const CONTROLLED = {
+  ...PRODUCT,
+  id: "10000000-0000-4000-8000-000000000002",
+  ean: "7891058000226",
+  name: "Clonazepam 2mg",
+  classification: "controlled",
+  controlled_list: "C1",
+};
+
 function renderEntry() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -99,6 +108,37 @@ describe("Entrada manual", () => {
       reason: "Entrada de mercadoria",
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("data da NF é obrigatória para controlado/antimicrobiano e vai como invoice_date", async () => {
+    const user = userEvent.setup();
+    callAction.mockImplementation(async (name) => {
+      if (name === "products.getByEan") return { ok: true, data: CONTROLLED };
+      if (name === "catalog.listSuppliers") return { ok: true, data: [] };
+      if (name === "stock.registerEntry") return { ok: true, data: { lot: { lot_number: "LOT-C" }, movement: {}, lot_created: true } };
+      return { ok: false, error: { code: "INTERNAL", message: "inesperado" } };
+    });
+    renderEntry();
+    await scan(user, CONTROLLED.ean);
+
+    const form = await screen.findByRole("form", { name: `Entrada de ${CONTROLLED.name}` });
+    await user.type(within(form).getByLabelText(/^Lote/), "LOT-C");
+    await user.type(within(form).getByLabelText(/^Validade/), "30/06/2027");
+    await user.type(within(form).getByLabelText(/^Quantidade/), "10");
+    await user.click(within(form).getByRole("button", { name: "Registrar entrada" }));
+
+    expect(await within(form).findByText("Informe a data da NF")).toBeInTheDocument();
+    expect(callAction).not.toHaveBeenCalledWith("stock.registerEntry", expect.anything());
+
+    await user.type(within(form).getByLabelText(/^Data da NF/), "15012027");
+    await user.click(within(form).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() =>
+      expect(callAction).toHaveBeenCalledWith(
+        "stock.registerEntry",
+        expect.objectContaining({ invoice_date: "2027-01-15", lot_number: "LOT-C" }),
+      ),
+    );
   });
 
   it("valida no cliente: validade obrigatória, data inválida e quantidade inteira", async () => {

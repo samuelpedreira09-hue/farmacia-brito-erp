@@ -1,40 +1,56 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileCheck2, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { z } from "zod";
 import {
   BUYER_DOCUMENT_TYPE_LABEL,
   buyerDocumentTypeSchema,
   updateSngpcSettingsInput,
+  type SngpcSettingsOutput,
 } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { ActionError, GENERIC_ERROR_MESSAGE, unwrapResult } from "@/lib/ui/action-error";
 import { callAction } from "@/lib/ui/api";
+import { actionQuery } from "@/lib/ui/queries";
 import { useSingleFlight } from "@/lib/ui/use-single-flight";
 import { Field, inputClass } from "./field";
 
 const CPF_MESSAGE = "CPF do transmissor deve ter 11 dígitos";
 const CODE_MESSAGE = "Código numérico do SNGPC";
 
-/**
- * O contrato usa z.record(enum, ...), que no Zod 4 exige todas as chaves do enum. A tela grava só
- * os códigos preenchidos (campos em branco não alteram o que já está gravado), então validamos com
- * z.partialRecord — o mesmo ajuste já pedido ao T2 para o schema do main.
- */
-const settingsInput = updateSngpcSettingsInput.extend({
-  document_codes: z
-    .partialRecord(buyerDocumentTypeSchema, z.string().trim().regex(/^[0-9]{1,2}$/, CODE_MESSAGE))
-    .optional(),
-});
-
 /** Erros por campo; "form" é a mensagem geral do formulário. */
 type FieldErrors = Record<string, string>;
 
 export function SngpcView() {
-  const [cpf, setCpf] = useState("");
-  const [codes, setCodes] = useState<Record<string, string>>({});
+  const settings = useQuery(actionQuery("sngpc.getSettings"));
+
+  if (settings.isPending) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-3" aria-busy="true" aria-label="Carregando configurações do SNGPC">
+        <div className="h-10 w-64 animate-pulse rounded-lg bg-muted" />
+        <div className="h-72 animate-pulse rounded-xl bg-muted" />
+      </div>
+    );
+  }
+
+  if (settings.isError || !settings.data) {
+    return (
+      <p role="alert" className="mx-auto max-w-4xl text-sm text-destructive">
+        Não foi possível carregar as configurações do SNGPC. Tente novamente.
+      </p>
+    );
+  }
+
+  // key pela versão carregada: o formulário nasce preenchido, sem setState dentro de effect.
+  return <SngpcForm key={settings.dataUpdatedAt} initial={settings.data} />;
+}
+
+function SngpcForm({ initial }: { initial: SngpcSettingsOutput }) {
+  const [cpf, setCpf] = useState(initial.transmitter_cpf ?? "");
+  const [codes, setCodes] = useState<Record<string, string>>({ ...initial.document_codes });
+  const [missing, setMissing] = useState<string[]>(initial.missing);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -70,7 +86,7 @@ export function SngpcView() {
       transmitter_cpf: trimmed || undefined,
       document_codes: Object.keys(filled).length ? filled : undefined,
     };
-    const parsed = settingsInput.safeParse(input);
+    const parsed = updateSngpcSettingsInput.safeParse(input);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const key = issue.path.join(".");
@@ -100,7 +116,10 @@ export function SngpcView() {
     void run(async () => {
       setSaving(true);
       try {
-        unwrapResult(await callAction("sngpc.updateSettings", result.input));
+        const out = unwrapResult(await callAction("sngpc.updateSettings", result.input));
+        setCpf(out.transmitter_cpf ?? "");
+        setCodes({ ...out.document_codes });
+        setMissing(out.missing);
         setSuccess("Configurações do SNGPC salvas.");
         toast.success("Configurações do SNGPC salvas.");
       } catch (error) {
@@ -135,6 +154,27 @@ export function SngpcView() {
           branco não alteram o que já está gravado.
         </p>
       </div>
+
+      {missing.length > 0 ? (
+        <section
+          data-slot="sngpc-missing"
+          aria-labelledby="sngpc-missing-title"
+          className="rounded-xl border border-expiry-warning-border bg-expiry-warning-bg/40 p-4"
+        >
+          <h2 id="sngpc-missing-title" className="text-sm font-semibold text-foreground">
+            Pendências para gerar o XML
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+            {missing.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <p data-slot="sngpc-complete" className="text-sm text-muted-foreground">
+          Configuração completa para gerar o XML.
+        </p>
+      )}
 
       <form onSubmit={submit} noValidate className="space-y-5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm" data-slot="sngpc-form" aria-label="Configurações do SNGPC">
         {formError && (

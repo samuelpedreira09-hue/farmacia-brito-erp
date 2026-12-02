@@ -6,8 +6,8 @@
  * As regras do banco são espelhadas para a vitrine e os testes: só admin lê auditoria/usuários,
  * convite de farmacêutico RT exige CRF/UF e o último gerente ativo não pode ser rebaixado/desativado.
  */
-import { z } from "zod";
 import {
+  BUYER_DOCUMENT_TYPE_LABEL,
   buyerDocumentTypeSchema,
   fail,
   ok,
@@ -23,29 +23,18 @@ import {
   updateUserInput,
   type ActionResult,
   type AuditRow,
-  type BuyerDocumentType,
   type GenerateSngpcOutput,
+  type GetSngpcXmlOutput,
   type ListAuditOutput,
   type ListSngpcExportsOutput,
   type ListUsersOutput,
   type Page,
   type SngpcExportRow,
+  type SngpcSettingsOutput,
   type UserMutationOutput,
   type UserRow,
 } from "@/lib/contracts";
 import { getMockRole } from "./actions";
-
-/** Saída de sngpc.getXml (o contrato só define a entrada; o XML volta para download/reenvio). */
-export interface SngpcXmlOutput {
-  filename: string;
-  xml: string;
-}
-
-/** Saída de sngpc.updateSettings: o que ficou gravado em settings (ADR-023). */
-export interface SngpcSettingsOutput {
-  transmitter_cpf: string | null;
-  document_codes: Partial<Record<BuyerDocumentType, string>>;
-}
 
 const delay = () => (process.env.NODE_ENV === "test" ? Promise.resolve() : new Promise((r) => setTimeout(r, 180)));
 
@@ -336,10 +325,38 @@ export async function mockListAudit(input: unknown): Promise<ActionResult<ListAu
 // ---------------------------------------------------------------------------
 // SNGPC (ADR-023) — ainda sem actions reais: só mock
 // ---------------------------------------------------------------------------
-let sngpcSettings: SngpcSettingsOutput = { transmitter_cpf: null, document_codes: {} };
+const MOCK_PHARMACY_CNPJ = "12345678000199";
+/** .zip fictício: os testes só conferem presença/forma, o T2 gera o arquivo real. */
+const MOCK_ZIP_BASE64 = "UEsDBAoAAAAAAAD///////////////////////////////////////////8=";
+
+type SngpcSettingsState = Pick<SngpcSettingsOutput, "transmitter_cpf" | "document_codes">;
+
+let sngpcSettings: SngpcSettingsState = { transmitter_cpf: null, document_codes: {} };
+
+function sngpcMissing(): string[] {
+  const missing: string[] = [];
+  if (!MOCK_PHARMACY_CNPJ) missing.push("CNPJ da farmácia");
+  if (!sngpcSettings.transmitter_cpf) missing.push("CPF do transmissor");
+  for (const type of buyerDocumentTypeSchema.options) {
+    if (!sngpcSettings.document_codes[type]) missing.push(`Código do documento ${BUYER_DOCUMENT_TYPE_LABEL[type]}`);
+  }
+  return missing;
+}
 
 export function getMockSngpcSettings(): SngpcSettingsOutput {
-  return { transmitter_cpf: sngpcSettings.transmitter_cpf, document_codes: { ...sngpcSettings.document_codes } };
+  return {
+    pharmacy_cnpj: MOCK_PHARMACY_CNPJ,
+    transmitter_cpf: sngpcSettings.transmitter_cpf,
+    document_codes: { ...sngpcSettings.document_codes },
+    missing: sngpcMissing(),
+  };
+}
+
+/** sngpc.getSettings — admin ou farmacêutico RT (a tela é só admin, mas o RT usa o XML). */
+export async function mockGetSngpcSettings(): Promise<ActionResult<SngpcSettingsOutput>> {
+  await delay();
+  if (getMockRole() !== "admin" && getMockRole() !== "pharmacist") return fail("FORBIDDEN", FORBIDDEN);
+  return ok(getMockSngpcSettings());
 }
 
 const EXPORT_SEED: SngpcExportRow[] = [
@@ -377,6 +394,7 @@ export async function mockGenerateSngpcMovement(input: unknown): Promise<ActionR
   return ok({
     export: row,
     xml: sngpcXml("mensagemSNGPC", sngpcSettings.transmitter_cpf, `<dataInicio>${parsed.data.from}</dataInicio><dataFim>${parsed.data.to}</dataFim>`),
+    zip_base64: MOCK_ZIP_BASE64,
     warnings: ["Ajustes de inventário de controlados não entram no XML de movimentação."],
   });
 }
@@ -398,6 +416,7 @@ export async function mockGenerateSngpcInventory(input: unknown): Promise<Action
   return ok({
     export: row,
     xml: sngpcXml("mensagemSNGPCInventario", sngpcSettings.transmitter_cpf, `<data>${parsed.data.date}</data>`),
+    zip_base64: MOCK_ZIP_BASE64,
     warnings: [],
   });
 }
@@ -413,7 +432,7 @@ export async function mockListSngpcExports(input: unknown): Promise<ActionResult
   return ok(paginate(sorted, q.page, q.pageSize));
 }
 
-export async function mockGetSngpcXml(input: unknown): Promise<ActionResult<SngpcXmlOutput>> {
+export async function mockGetSngpcXml(input: unknown): Promise<ActionResult<GetSngpcXmlOutput>> {
   await delay();
   if (getMockRole() !== "admin" && getMockRole() !== "pharmacist") return fail("FORBIDDEN", FORBIDDEN);
   const parsed = getSngpcXmlInput.safeParse(input);
@@ -424,6 +443,7 @@ export async function mockGetSngpcXml(input: unknown): Promise<ActionResult<Sngp
   return ok({
     filename: row.filename,
     xml: sngpcXml(root, sngpcSettings.transmitter_cpf ?? "", `<dataInicio>${row.period_from}</dataInicio><dataFim>${row.period_to}</dataFim>`),
+    zip_base64: MOCK_ZIP_BASE64,
   });
 }
 
@@ -444,24 +464,12 @@ export async function mockUpdateSngpcStatus(input: unknown): Promise<ActionResul
   return ok({ ...next });
 }
 
-/**
- * sngpc.updateSettings — só admin (ADR-023). Campos em branco não apagam o que já está gravado.
- *
- * O contrato usa z.record(enum, ...), que no Zod 4 exige TODAS as chaves do enum. Como a tela grava
- * só os códigos preenchidos, aqui a validação é refeita com z.partialRecord para espelhar a intenção
- * do contrato (o T2 vai ajustar o schema no main). O CPF continua validado pelo schema original.
- */
-const updateSngpcSettingsPartialInput = updateSngpcSettingsInput.extend({
-  document_codes: z
-    .partialRecord(buyerDocumentTypeSchema, z.string().trim().regex(/^[0-9]{1,2}$/, "Código numérico do SNGPC"))
-    .optional(),
-});
-
+/** sngpc.updateSettings — só admin (ADR-023). Campos em branco não apagam o que já está gravado. */
 export async function mockUpdateSngpcSettings(input: unknown): Promise<ActionResult<SngpcSettingsOutput>> {
   await delay();
   const denied = requireAdmin();
   if (denied) return denied;
-  const parsed = updateSngpcSettingsPartialInput.safeParse(input);
+  const parsed = updateSngpcSettingsInput.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Confira os dados informados.", fieldErrors(parsed.error.issues));
   const { transmitter_cpf, document_codes } = parsed.data;
   const hasCodes = document_codes !== undefined && Object.keys(document_codes).length > 0;

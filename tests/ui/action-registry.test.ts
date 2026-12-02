@@ -81,6 +81,7 @@ describe("registry de actions (falha fechada)", () => {
     const { ACTIONS_F3_SNGPC } = await import("@/lib/contracts");
     const adminMocks = await import("@/lib/ui/mocks/admin");
     expect(await resolveAction("sngpc.updateSettings", "mock")).toBe(adminMocks.mockUpdateSngpcSettings);
+    expect(await resolveAction("sngpc.getSettings", "mock")).toBe(adminMocks.mockGetSngpcSettings);
     for (const name of Object.keys(ACTIONS_F3_SNGPC) as Name[]) {
       expect(await resolveAction(name, "server")).toBeNull();
       expect(await resolveAction(name, "mock")).not.toBeNull();

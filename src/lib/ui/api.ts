@@ -14,11 +14,13 @@ import {
   type Dispensation,
   type FinalizeDispensationOutput,
   type GenerateSngpcOutput,
+  type GetSngpcXmlOutput,
   type ListDispensationsOutput,
   type ListSngpcExportsOutput,
   type LossRow,
   type PurchaseSuggestionRow,
   type SngpcExportRow,
+  type SngpcSettingsOutput,
   type TurnoverRow,
 } from "@/lib/contracts";
 import * as adminMocks from "./mocks/admin";
@@ -26,7 +28,6 @@ import * as dispensationMocks from "./mocks/dispensation";
 import * as reportMocks from "./mocks/reports";
 import * as mocks from "./mocks/actions";
 import { mockSearchProducts } from "./mocks/products";
-import type { SngpcSettingsOutput, SngpcXmlOutput } from "./mocks/admin";
 
 type AuthActions = typeof import("@/server/actions/auth");
 type ProductActions = typeof import("@/server/actions/products");
@@ -94,9 +95,10 @@ export interface ActionOutputs {
   "sngpc.generateMovement": GenerateSngpcOutput;
   "sngpc.generateInventory": GenerateSngpcOutput;
   "sngpc.list": ListSngpcExportsOutput;
-  "sngpc.getXml": SngpcXmlOutput;
+  "sngpc.getXml": GetSngpcXmlOutput;
   "sngpc.updateStatus": SngpcExportRow;
   "sngpc.updateSettings": SngpcSettingsOutput;
+  "sngpc.getSettings": SngpcSettingsOutput;
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -139,6 +141,7 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "sngpc.getXml": adminMocks.mockGetSngpcXml,
   "sngpc.updateStatus": adminMocks.mockUpdateSngpcStatus,
   "sngpc.updateSettings": adminMocks.mockUpdateSngpcSettings,
+  "sngpc.getSettings": adminMocks.mockGetSngpcSettings,
 };
 
 const auth = () => import("@/server/actions/auth");
