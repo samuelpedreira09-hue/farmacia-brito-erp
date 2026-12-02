@@ -75,10 +75,8 @@ describe("Drawer do lote — detalhe atual", () => {
     let reversed = false;
     callAction.mockImplementation(async (name, input) => {
       if (name === "stock.listLots") {
-        expect(input).toMatchObject({ product_id: LOT.product_id, q: LOT.lot_number, only_with_balance: false });
-        // Outro lote com o mesmo prefixo vem junto: o Drawer escolhe pelo lot_id.
-        const other = { ...LOT, lot_id: "20000000-0000-4000-8000-000000000099", lot_number: "AMX-2508B", balance: 50 };
-        return { ok: true, data: { rows: [other, { ...LOT, balance: reversed ? 0 : 1 }], total: 2, page: 1, pageSize: 20 } };
+        expect(input).toMatchObject({ lot_id: LOT.lot_id, only_with_balance: false });
+        return { ok: true, data: { rows: [{ ...LOT, balance: reversed ? 0 : 1 }], total: 1, page: 1, pageSize: 10 } };
       }
       if (name === "stock.listMovements") {
         const rows = reversed
@@ -109,38 +107,41 @@ describe("Drawer do lote — detalhe atual", () => {
     expect(callAction).toHaveBeenCalledWith("stock.reverseMovement", { movement_id: 7, reason: "Lançamento duplicado" });
   });
 
-  it("lote fora da 1ª página da busca por trecho: pagina até achar pelo lot_id", async () => {
-    // 250 lotes do mesmo produto casam com "AMX-2508" (AMX-2508-001…); o alvo é o 231º.
-    const all = Array.from({ length: 250 }, (_, i) => ({
+  it("21 lotes de número parecido: busca exata por lot_id acha o certo numa única chamada", async () => {
+    // AMX-2508, AMX-2508-00 … AMX-2508-19: todos casariam com uma busca por trecho "AMX-2508".
+    const similar = Array.from({ length: 20 }, (_, i) => ({
       ...LOT,
       lot_id: `20000000-0000-4000-8000-${String(1000 + i).padStart(12, "0")}`,
-      lot_number: `AMX-2508-${String(i).padStart(3, "0")}`,
+      lot_number: `AMX-2508-${String(i).padStart(2, "0")}`,
       balance: 9,
     }));
-    all[230] = { ...LOT, balance: 3 };
+    const all = [...similar, { ...LOT, balance: 3 }];
+    expect(all).toHaveLength(21);
     callAction.mockImplementation(async (name, input) => {
       if (name === "stock.listLots") {
-        const { page, pageSize } = input as { page: number; pageSize: number };
-        return { ok: true, data: { rows: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, page, pageSize } };
+        // Servidor real (F2-T2-07): filtra por lot_id exato.
+        const { lot_id } = input as { lot_id?: string };
+        const rows = all.filter((l) => l.lot_id === lot_id);
+        return { ok: true, data: { rows, total: rows.length, page: 1, pageSize: 10 } };
       }
       return { ok: true, data: { rows: [ENTRY], total: 1, page: 1, pageSize: 100 } };
     });
     wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
     await waitFor(() => expect(screen.getByText((_, el) => el?.getAttribute("data-slot") === "lot-balance")).toHaveTextContent(/^3 un./));
-    const pages = callAction.mock.calls.filter(([n]) => n === "stock.listLots").map(([, i]) => (i as { page: number }).page);
-    expect(pages).toEqual([1, 2]);
+    const lotCalls = callAction.mock.calls.filter(([n]) => n === "stock.listLots");
+    expect(lotCalls).toHaveLength(1);
+    expect(lotCalls[0]?.[1]).toEqual({ lot_id: LOT.lot_id, only_with_balance: false, page: 1, pageSize: 10, sort: [] });
   });
 
-  it("lote inexistente: lê até o fim e mostra erro com Tentar novamente", async () => {
-    callAction.mockImplementation(async (name, input) => {
-      if (name === "stock.listLots") {
-        const { page } = input as { page: number };
-        return { ok: true, data: { rows: page === 1 ? [{ ...LOT, lot_id: "20000000-0000-4000-8000-000000000777" }] : [], total: 1, page, pageSize: 200 } };
-      }
+  it("lote inexistente: mostra 'Lote não encontrado.' com Tentar novamente", async () => {
+    callAction.mockImplementation(async (name) => {
+      if (name === "stock.listLots") return { ok: true, data: { rows: [], total: 0, page: 1, pageSize: 10 } };
       return { ok: true, data: { rows: [], total: 0, page: 1, pageSize: 100 } };
     });
     wrap(<LotDrawer lot={REF} onOpenChange={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Lote não encontrado.");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Lote não encontrado.");
+    expect(within(alert).getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
   });
 
   it("Estornar: dois cliques no mesmo tick → um único stock.reverseMovement", async () => {

@@ -6,7 +6,15 @@
  * retorna INTERNAL ("Função indisponível") — nunca cai no mock. Os mocks tipados (mesma assinatura)
  * só existem no modo mock: vitrine, prints e dev sem Supabase.
  */
-import { fail, type ActionResult } from "@/lib/contracts";
+import {
+  fail,
+  type ActionResult,
+  type CreateDispensationOutput,
+  type Dispensation,
+  type FinalizeDispensationOutput,
+  type ListDispensationsOutput,
+} from "@/lib/contracts";
+import * as dispensationMocks from "./mocks/dispensation";
 import * as mocks from "./mocks/actions";
 import { mockSearchProducts } from "./mocks/products";
 
@@ -56,6 +64,11 @@ export interface ActionOutputs {
   "inventory.get": Out<InventoryActions["getInventory"]>;
   "inventory.recordCount": Out<InventoryActions["recordInventoryCount"]>;
   "inventory.close": Out<InventoryActions["closeInventory"]>;
+  // F3 (api-f3.ts): tipos do contrato (as RPCs devolvem JSON; o contrato é a fonte da verdade).
+  "dispensation.create": CreateDispensationOutput;
+  "dispensation.finalize": FinalizeDispensationOutput;
+  "dispensation.cancel": Dispensation;
+  "dispensation.list": ListDispensationsOutput;
 }
 export type ActionName = keyof ActionOutputs;
 type Impl<K extends ActionName> = (input?: unknown) => Promise<ActionResult<ActionOutputs[K]>>;
@@ -79,6 +92,10 @@ const MOCKS: { [K in ActionName]?: Impl<K> } = {
   "stock.reverseMovement": mocks.mockReverseMovement,
   "alerts.list": mocks.mockListAlerts,
   "dashboard.getSummary": mocks.mockGetDashboardSummary,
+  "dispensation.create": dispensationMocks.mockCreateDispensation,
+  "dispensation.finalize": dispensationMocks.mockFinalizeDispensation,
+  "dispensation.cancel": dispensationMocks.mockCancelDispensation,
+  "dispensation.list": dispensationMocks.mockListDispensations,
 };
 
 const auth = () => import("@/server/actions/auth");
@@ -88,6 +105,7 @@ const stock = () => import("@/server/actions/stock");
 const nfe = () => import("@/server/actions/nfe");
 const sales = () => import("@/server/actions/sales");
 const inventory = () => import("@/server/actions/inventory");
+const dispensation = () => import("@/server/actions/dispensation");
 
 /** Server actions reais (src/server/actions). */
 export const SERVER: { [K in ActionName]?: Loader<K> } = {
@@ -123,6 +141,10 @@ export const SERVER: { [K in ActionName]?: Loader<K> } = {
   "inventory.get": async () => (await inventory()).getInventory,
   "inventory.recordCount": async () => (await inventory()).recordInventoryCount,
   "inventory.close": async () => (await inventory()).closeInventory,
+  "dispensation.create": async () => (await dispensation()).createDispensation,
+  "dispensation.finalize": async () => (await dispensation()).finalizeDispensation,
+  "dispensation.cancel": async () => (await dispensation()).cancelDispensation,
+  "dispensation.list": async () => (await dispensation()).listDispensations,
 };
 
 export const UNAVAILABLE_MESSAGE = "Função indisponível";

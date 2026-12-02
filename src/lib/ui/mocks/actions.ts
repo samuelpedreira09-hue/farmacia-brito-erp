@@ -393,6 +393,7 @@ export async function mockListLots(input: unknown): Promise<ActionResult<ListLot
   const db = getMockDb();
   const rows = lotRows(db)
     .filter((r) => !q.product_id || r.product_id === q.product_id)
+    .filter((r) => !q.lot_id || r.lot_id === q.lot_id)
     .filter((r) => !q.expiry_status?.length || q.expiry_status.includes(r.expiry_status))
     .filter((r) => !q.only_with_balance || r.balance > 0)
     .filter((r) => {

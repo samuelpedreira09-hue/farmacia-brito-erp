@@ -6,6 +6,13 @@ const real = {
   getSession: vi.fn(async () => ({ ok: true as const, data: null })),
 };
 vi.mock("@/server/actions/auth", () => real);
+const realDispensation = {
+  createDispensation: vi.fn(async () => ({ ok: true as const, data: "real-create" })),
+  finalizeDispensation: vi.fn(async () => ({ ok: true as const, data: null })),
+  cancelDispensation: vi.fn(async () => ({ ok: true as const, data: null })),
+  listDispensations: vi.fn(async () => ({ ok: true as const, data: null })),
+};
+vi.mock("@/server/actions/dispensation", () => realDispensation);
 
 const { callAction, isMocked, resolveAction, resolveDataSource, SERVER, UNAVAILABLE_MESSAGE } = await import("@/lib/ui/api");
 const mocks = await import("@/lib/ui/mocks/actions");
@@ -44,9 +51,18 @@ describe("registry de actions (falha fechada)", () => {
     expect(real.signIn).toHaveBeenCalledWith({ email: "a@b.dev", password: "12345678" });
   });
 
+  it("dispensation.* (F3) apontam para as server actions reais; no modo mock, para os mocks", async () => {
+    expect(await resolveAction("dispensation.create", "server")).toBe(realDispensation.createDispensation);
+    expect(await resolveAction("dispensation.finalize", "server")).toBe(realDispensation.finalizeDispensation);
+    expect(await resolveAction("dispensation.cancel", "server")).toBe(realDispensation.cancelDispensation);
+    expect(await resolveAction("dispensation.list", "server")).toBe(realDispensation.listDispensations);
+    const dispMocks = await import("@/lib/ui/mocks/dispensation");
+    expect(await resolveAction("dispensation.create", "mock")).toBe(dispMocks.mockCreateDispensation);
+  });
+
   it("todas as actions do contrato têm loader no servidor", async () => {
-    const { ACTIONS, ACTIONS_F2 } = await import("@/lib/contracts");
-    const expected = new Set([...Object.keys(ACTIONS), ...Object.keys(ACTIONS_F2)]);
+    const { ACTIONS, ACTIONS_F2, ACTIONS_F3 } = await import("@/lib/contracts");
+    const expected = new Set([...Object.keys(ACTIONS), ...Object.keys(ACTIONS_F2), ...Object.keys(ACTIONS_F3)]);
     expect(Object.keys(SERVER).sort()).toEqual([...expected].sort());
   });
 });

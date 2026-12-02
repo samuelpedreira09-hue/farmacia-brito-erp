@@ -1,12 +1,10 @@
-import { ShieldAlert } from "lucide-react";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { ControlledView } from "@/components/controlled/controlled-view";
 
 export default function ControladosPage() {
   return (
-    <PlaceholderPage
-      title="Controlados"
-      description="Dispensação Portaria 344/98 e antimicrobianos, receitas e escrituração SNGPC."
-      icon={ShieldAlert}
-    />
+    <Suspense fallback={<div className="mx-auto h-96 max-w-6xl animate-pulse rounded-xl bg-muted" aria-label="Carregando controlados" />}>
+      <ControlledView />
+    </Suspense>
   );
 }
