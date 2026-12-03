@@ -67,7 +67,7 @@ test.describe("fluxos principais", () => {
     // A DataTable só aplica o filtro no submit do form (ou ao limpar): fill sozinho não busca.
     await search.fill(lot);
     await search.press("Enter");
-    await expect(page.getByRole("cell", { name: lot, exact: false })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("cell", { name: lot, exact: true })).toBeVisible({ timeout: 20_000 });
   });
 
   test("balcão: bipa produto livre, F9 finaliza e mostra o toast de venda", async ({ page }) => {
