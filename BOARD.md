@@ -209,7 +209,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - critério de aceite: testes dom (convite com CRF obrigatório para RT; erro do último gerente aparece; auditoria mostra os campos alterados; não-admin vê acesso restrito); typecheck/lint/test exit 0.
 - depende de: main 83d6cae
 ## F4 — Qualidade, segurança e deploy
-[F4-T2-01] [T2] [todo] Auditoria de segurança do backend
+[F4-T2-01] [T2] [done] Auditoria de segurança do backend
 - contexto: revise TODAS as actions em src/server/actions/** e o src/proxy.ts: (a) toda action passa por runAction e checa o papel quando o contrato exige (lista de quem pode o quê no BOARD/ADRs); (b) nenhuma action aceita campo fora do schema (spread de input em insert/update); (c) erros INTERNAL não vazam mensagem do Postgres/stack; (d) SUPABASE_SECRET_KEY só em src/server/supabase-admin.ts com server-only; (e) RLS: escreva tests/server/rls-matrix.integration.test.ts em PGlite com a matriz papel × tabela (select/insert/update/delete) para products, lots, stock_movements, sales, prescriptions, dispensations, audit_log, settings, sngpc_exports, profiles, inventory_counts, nfe_imports — o esperado vem das políticas (supabase/migrations). Achados que exigem migração → me mande (escopo do Maestro), não altere.
 - arquivos permitidos: src/server/**, tests/server/**
 - critério de aceite: relatório de achados (bloqueante / não bloqueante) + correções no escopo + matriz RLS verde; suíte verde.

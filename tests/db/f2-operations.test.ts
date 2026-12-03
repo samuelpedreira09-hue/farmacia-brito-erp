@@ -131,14 +131,15 @@ describe("inventário", () => {
 });
 
 describe("confirm_nfe_import", () => {
+  // F4 (ADR-026): INSERT direto em nfe_imports só fora do contexto de usuário; o app usa create_nfe_draft
   async function draft(key: string) {
-    return asUser(db, keeper, async () => {
+    return (async () => {
       const n = await one<{ id: string }>(
-        `insert into nfe_imports (access_key, number, series, issued_at, supplier_cnpj, total_amount, parsed)
-         values ($1, '1234', '1', now(), '11222333000181', 100,
+        `insert into nfe_imports (access_key, number, series, issued_at, supplier_cnpj, total_amount, created_by, parsed)
+         values ($1, '1234', '1', now(), '11222333000181', 100, $2,
            '{"emit":{"legal_name":"Distribuidora Teste Ltda","trade_name":"Dist Teste","address":{"cidade":"Feira de Santana","uf":"BA"}}}')
          returning id`,
-        [key],
+        [key, keeper],
       );
       const i1 = await one<{ id: string }>(
         `insert into nfe_import_items (nfe_import_id, item_number, description, quantity, unit_cost)
@@ -147,7 +148,7 @@ describe("confirm_nfe_import", () => {
         `insert into nfe_import_items (nfe_import_id, item_number, description, ean, quantity, unit_cost)
          values ($1, 2, 'NOVO PRODUTO XYZ', '7891234567895', 6, 2) returning id`, [n.id]);
       return { id: n.id, i1: i1.id, i2: i2.id };
-    });
+    })();
   }
 
   it("cria fornecedor e produto novo, lança lotes e marca como confirmada", async () => {

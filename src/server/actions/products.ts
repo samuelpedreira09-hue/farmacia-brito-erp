@@ -8,7 +8,7 @@ import { fetchProductDetail, productColumns } from "../catalog/detail";
 import { fetchProductPage } from "../catalog/list";
 import { toSearchHits } from "../catalog/search";
 import { searchCatalogProducts } from "../catalog/repository";
-import { ActionError, required, runAction, unwrap } from "./run-action";
+import { ActionError, required, requireStockRole, runAction, unwrap } from "./run-action";
 
 export async function searchProducts(input: unknown) {
   return runAction(searchProductsInput, input, async (db, data) => {
@@ -38,13 +38,15 @@ export async function getProduct(input: unknown) {
 }
 
 export async function createProduct(input: unknown): Promise<ActionResult<ProductMutationOutput>> {
-  return runAction(createProductInput, input, async (db, data) =>
-    required(await unwrap(db.from("products").insert(data).select(productColumns).single())),
-  );
+  return runAction(createProductInput, input, async (db, data, role) => {
+    requireStockRole(role);
+    return required(await unwrap(db.from("products").insert(data).select(productColumns).single()));
+  });
 }
 
 export async function updateProduct(input: unknown): Promise<ActionResult<ProductMutationOutput>> {
-  return runAction(updateProductInput, input, async (db, data) => {
+  return runAction(updateProductInput, input, async (db, data, role) => {
+    requireStockRole(role);
     const { id, ...patch } = data;
     const products = db.from("products");
     const query = Object.keys(patch).length === 0
