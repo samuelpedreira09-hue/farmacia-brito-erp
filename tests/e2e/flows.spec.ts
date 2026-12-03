@@ -63,10 +63,11 @@ test.describe("fluxos principais", () => {
     await expect(page.getByText(/Entrada registrada/)).toBeVisible({ timeout: 20_000 });
 
     await page.goto("/estoque/lotes");
-    await page
-      .getByRole("searchbox", { name: "Buscar por produto, EAN ou lote" })
-      .fill(lot);
-    await expect(page.getByRole("cell", { name: lot })).toBeVisible({ timeout: 20_000 });
+    const search = page.getByRole("searchbox", { name: "Buscar por produto, EAN ou lote" });
+    // A DataTable só aplica o filtro no submit do form (ou ao limpar): fill sozinho não busca.
+    await search.fill(lot);
+    await search.press("Enter");
+    await expect(page.getByRole("cell", { name: lot, exact: false })).toBeVisible({ timeout: 20_000 });
   });
 
   test("balcão: bipa produto livre, F9 finaliza e mostra o toast de venda", async ({ page }) => {
