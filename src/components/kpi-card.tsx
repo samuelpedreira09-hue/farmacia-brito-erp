@@ -102,7 +102,7 @@ export function KpiCard({
       </div>
 
       {loading ? (
-        <div className="mt-3 space-y-2" aria-busy="true" aria-label="Carregando indicador">
+        <div className="mt-3 space-y-2" role="status" aria-busy="true" aria-label="Carregando indicador">
           <div className="h-8 w-28 animate-pulse rounded-md bg-muted" />
           <div className="h-3.5 w-36 animate-pulse rounded-md bg-muted" />
         </div>

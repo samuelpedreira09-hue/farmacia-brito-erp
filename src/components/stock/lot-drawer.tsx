@@ -82,7 +82,7 @@ export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
       {ref && (
         <div className="space-y-5">
           {detail.isPending ? (
-            <div className="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Carregando lote">
+            <div className="grid grid-cols-2 gap-3" role="status" aria-busy="true" aria-label="Carregando lote">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
               ))}
@@ -154,7 +154,7 @@ export function LotDrawer({ lot: ref, onOpenChange }: LotDrawerProps) {
 
             <div className="mt-3">
               {movements.isPending ? (
-                <div className="space-y-2" aria-busy="true" aria-label="Carregando extrato">
+                <div className="space-y-2" role="status" aria-busy="true" aria-label="Carregando extrato">
                   {[0, 1, 2].map((i) => (
                     <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
                   ))}

@@ -207,7 +207,7 @@ function ExpiryTimelineCard({
       data-slot="expiry-timeline"
     >
       {loading || !timeline ? (
-        <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" aria-label="Carregando gráfico de vencimentos" />
+        <div className="h-64 animate-pulse rounded-lg bg-muted" role="status" aria-busy="true" aria-label="Carregando gráfico de vencimentos" />
       ) : (
         <>
           <div className="relative h-64" aria-hidden="true">
@@ -357,7 +357,7 @@ function TopIdleCard({ rows, loading }: { rows?: DashboardSummary["top_idle"]; l
   return (
     <Card title="Produtos parados" description="Top 10 com saldo e mais dias sem venda" data-slot="top-idle">
       {loading || !rows ? (
-        <div className="space-y-2" aria-busy="true" aria-label="Carregando produtos parados">
+        <div className="space-y-2" role="status" aria-busy="true" aria-label="Carregando produtos parados">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="h-8 animate-pulse rounded-md bg-muted" />
           ))}

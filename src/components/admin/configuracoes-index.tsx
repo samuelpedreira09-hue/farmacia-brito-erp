@@ -57,7 +57,7 @@ export function ConfiguracoesIndex() {
       </header>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Carregando configurações">
+        <div className="grid gap-3 sm:grid-cols-2" role="status" aria-busy="true" aria-label="Carregando configurações">
           {SECTIONS.map((section) => (
             <div key={section.href} className="h-28 animate-pulse rounded-xl bg-muted" />
           ))}

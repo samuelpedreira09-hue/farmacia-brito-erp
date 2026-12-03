@@ -63,7 +63,7 @@ export function UserMenu() {
   }
 
   if (session.isPending) {
-    return <div className="h-10 w-10 animate-pulse rounded-lg bg-muted md:w-40" aria-label="Carregando usuário" />;
+    return <div className="h-10 w-10 animate-pulse rounded-lg bg-muted md:w-40" role="status" aria-label="Carregando usuário" />;
   }
 
   const info = session.data;

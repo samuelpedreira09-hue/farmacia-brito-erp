@@ -28,7 +28,7 @@ export function SngpcView() {
 
   if (settings.isPending) {
     return (
-      <div className="mx-auto max-w-4xl space-y-3" aria-busy="true" aria-label="Carregando configurações do SNGPC">
+      <div className="mx-auto max-w-4xl space-y-3" role="status" aria-busy="true" aria-label="Carregando configurações do SNGPC">
         <div className="h-10 w-64 animate-pulse rounded-lg bg-muted" />
         <div className="h-72 animate-pulse rounded-xl bg-muted" />
       </div>

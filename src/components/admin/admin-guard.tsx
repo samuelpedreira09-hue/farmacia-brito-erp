@@ -14,7 +14,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   if (session.isPending) {
     return (
-      <div className="mx-auto max-w-7xl space-y-3" aria-busy="true" aria-label="Carregando permissões">
+      <div className="mx-auto max-w-7xl space-y-3" role="status" aria-busy="true" aria-label="Carregando permissões">
         <div className="h-10 w-64 animate-pulse rounded-lg bg-muted" />
         <div className="h-96 animate-pulse rounded-xl bg-muted" />
       </div>

@@ -71,7 +71,7 @@ export function AlertsView() {
       </header>
 
       {alerts.isPending ? (
-        <div className="space-y-3" aria-busy="true" aria-label="Carregando alertas">
+        <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando alertas">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
           ))}

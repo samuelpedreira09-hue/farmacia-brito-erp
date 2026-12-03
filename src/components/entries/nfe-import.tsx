@@ -84,7 +84,7 @@ function DraftLoader({ id, onClose }: { id: string; onClose: () => void }) {
   const draft = useQuery(actionQuery("nfe.get", { id }));
   if (draft.isPending) {
     return (
-      <div className="space-y-3" aria-busy="true" aria-label="Carregando NF-e">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando NF-e">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
         ))}

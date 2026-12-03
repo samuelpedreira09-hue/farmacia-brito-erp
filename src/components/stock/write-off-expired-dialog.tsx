@@ -163,7 +163,7 @@ export function WriteOffExpiredDialog({ open, onOpenChange }: WriteOffExpiredDia
             </Button>
           </div>
         ) : !preview || expired.isFetching ? (
-          <div className="h-5 w-48 animate-pulse rounded bg-muted" aria-label="Contando lotes vencidos" />
+          <div className="h-5 w-48 animate-pulse rounded bg-muted" role="status" aria-label="Contando lotes vencidos" />
         ) : preview.total === 0 ? (
           <p data-slot="write-off-none" className="text-foreground">Nenhum lote vencido com saldo. Nada a baixar.</p>
         ) : (
