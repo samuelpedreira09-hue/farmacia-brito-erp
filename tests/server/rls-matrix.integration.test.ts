@@ -48,10 +48,9 @@ const matrix = [
   { table: "inventory_count_items", select: roles, insert: denied, update: denied,
     newRow: "(count_id,lot_id,product_id,counted) select c.id,l.id,l.product_id,1 from inventory_counts c cross join lots l where c.description = 'Contagem nova'",
     patch: "counted = counted" },
-  // A migração 0100 guarda UPDATE em NF-e. A política de INSERT existente ainda se aplica.
-  { table: "nfe_imports", select: stock, insert: stock, update: denied,
+  { table: "nfe_imports", select: stock, insert: denied, update: denied,
     newRow: "(access_key,number,series,issued_at,supplier_cnpj,parsed) values (repeat('2',44),'2','1',now(),'11222333000181','{}')",
-    patch: "number = number" },
+    patch: "status = 'cancelled', number = '3' where status = 'draft'" },
 ] as const;
 
 let db: PGlite;
@@ -116,7 +115,7 @@ it.each(cases)("$role × $table respeita SELECT, INSERT, UPDATE e DELETE", async
   await asUser(db, users.get(role)!, async () => {
     expect(await affectsRow(`select 1 from public.${table}`), "SELECT").toBe(entry.select.some((allowed) => allowed === role));
     expect(await affectsRow(`insert into public.${table} ${newRow} returning 1`), "INSERT").toBe(entry.insert.some((allowed) => allowed === role));
-    expect(await affectsRow(`update public.${table} set ${patch} returning 1`), "UPDATE").toBe(entry.update.some((allowed) => allowed === role));
+    expect(await affectsRow(`update public.${table} set ${patch} returning 1`), `UPDATE (${patch})`).toBe(entry.update.some((allowed) => allowed === role));
     expect(await affectsRow(`delete from public.${table} returning 1`), "DELETE").toBe(false);
   });
 });
