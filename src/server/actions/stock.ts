@@ -6,11 +6,15 @@ import {
 } from "@/lib/contracts";
 import { planFefo as planAllocations } from "../stock/fefo";
 import { listLotRows, listMovementRows } from "../stock/lists";
+import { requireSellableProduct } from "../stock/order";
 import { balances, databaseToday, fefoLots, findLot, findMovement, findReversal, registerEntryMovement, registerMovements, restrictedProductIds } from "../stock/repository";
-import { ActionError, required, runAction, type DbClient } from "./run-action";
+import { ActionError, requireCounterRole, required, requireStockRole, runAction, unwrap, type DbClient } from "./run-action";
 
 export async function registerEntry(input: unknown) {
-  return runAction(registerEntryInput, input, registerEntryMovement);
+  return runAction(registerEntryInput, input, (db, data, role) => {
+    requireStockRole(role);
+    return registerEntryMovement(db, data);
+  });
 }
 
 async function loadPlan(db: DbClient, input: { product_id: string; quantity: number }) {
@@ -23,7 +27,15 @@ export async function planFefo(input: unknown) {
 }
 
 export async function consumeFefo(input: unknown) {
-  return runAction(consumeFefoInput, input, async (db, data): Promise<ConsumeFefoOutput> => {
+  return runAction(consumeFefoInput, input, async (db, data, role): Promise<ConsumeFefoOutput> => {
+    if (data.type === "sale") {
+      requireCounterRole(role);
+      const product = required(await unwrap(db.from("products").select("name,classification")
+        .eq("id", data.product_id).eq("active", true).maybeSingle()));
+      requireSellableProduct(product);
+    } else {
+      requireStockRole(role);
+    }
     const plan = await loadPlan(db, data);
     if (plan.shortfall > 0) throw new ActionError("INSUFFICIENT_STOCK");
     const movements = await registerMovements(db, plan.allocations.map((lot) => ({
@@ -35,7 +47,8 @@ export async function consumeFefo(input: unknown) {
 }
 
 export async function registerLotMovement(input: unknown) {
-  return runAction(registerLotMovementInput, input, async (db, data) => {
+  return runAction(registerLotMovementInput, input, async (db, data, role) => {
+    requireStockRole(role);
     const lot = required(await findLot(db, data.lot_id));
     const [movement] = await registerMovements(db, [{ ...data, product_id: lot.product_id }]);
     if (!movement) throw new ActionError("INTERNAL");
@@ -44,8 +57,10 @@ export async function registerLotMovement(input: unknown) {
 }
 
 export async function reverseMovement(input: unknown) {
-  return runAction(reverseMovementInput, input, async (db, data) => {
+  return runAction(reverseMovementInput, input, async (db, data, role) => {
     const original = required(await findMovement(db, data.movement_id));
+    if (original.type === "sale" || original.type === "return") requireCounterRole(role);
+    else requireStockRole(role);
     if (original.reverses_movement_id !== null) {
       throw new ActionError("BUSINESS_RULE", "Não é permitido estornar um estorno.");
     }
@@ -68,6 +83,7 @@ export async function reverseMovement(input: unknown) {
 
 export async function writeOffExpired(input: unknown) {
   return runAction(writeOffExpiredInput, input, async (db, data, role): Promise<WriteOffExpiredOutput> => {
+    requireStockRole(role);
     if (data.lot_id) required(await findLot(db, data.lot_id));
     const lots = await balances(db, { lotId: data.lot_id, expiryStatuses: ["expired"], positive: true });
     const productIds = [...new Set(lots.map((lot) => lot.product_id))];

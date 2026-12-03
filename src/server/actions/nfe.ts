@@ -3,10 +3,11 @@
 import { cancelNfeInput, confirmNfeInput, getNfeImportInput, listNfeInput, uploadNfeInput } from "@/lib/contracts";
 import { NfeParseError, parseNfe } from "../nfe/parse";
 import { buildNfeDraft, candidateProducts, fetchNfeDraft, fetchNfePage } from "../nfe/repository";
-import { ActionError, required, runAction, unwrap } from "./run-action";
+import { ActionError, required, requireStockRole, runAction, unwrap } from "./run-action";
 
 export async function uploadNfe(input: unknown) {
-  return runAction(uploadNfeInput, input, async (db, { xml }) => {
+  return runAction(uploadNfeInput, input, async (db, { xml }, role) => {
+    requireStockRole(role);
     let parsed: ReturnType<typeof parseNfe>;
     try {
       parsed = parseNfe(xml);
@@ -26,17 +27,22 @@ export async function uploadNfe(input: unknown) {
 }
 
 export async function getNfeImport(input: unknown) {
-  return runAction(getNfeImportInput, input, (db, { id }) => fetchNfeDraft(db, id));
+  return runAction(getNfeImportInput, input, (db, { id }, role) => {
+    requireStockRole(role);
+    return fetchNfeDraft(db, id);
+  });
 }
 
 export async function confirmNfe(input: unknown) {
-  return runAction(confirmNfeInput, input, async (db, data) =>
-    required(await unwrap(db.rpc("confirm_nfe_import", { p_import_id: data.import_id, p_items: data.items }))),
-  );
+  return runAction(confirmNfeInput, input, async (db, data, role) => {
+    requireStockRole(role);
+    return required(await unwrap(db.rpc("confirm_nfe_import", { p_import_id: data.import_id, p_items: data.items })));
+  });
 }
 
 export async function cancelNfe(input: unknown) {
-  return runAction(cancelNfeInput, input, async (db, { id }) => {
+  return runAction(cancelNfeInput, input, async (db, { id }, role) => {
+    requireStockRole(role);
     const note = await unwrap(db.from("nfe_imports").update({ status: "cancelled" })
       .eq("id", id).eq("status", "draft").select("*").maybeSingle());
     if (note) return note;
@@ -47,5 +53,8 @@ export async function cancelNfe(input: unknown) {
 }
 
 export async function listNfeImports(input: unknown) {
-  return runAction(listNfeInput, input, fetchNfePage);
+  return runAction(listNfeInput, input, (db, data, role) => {
+    requireStockRole(role);
+    return fetchNfePage(db, data);
+  });
 }
