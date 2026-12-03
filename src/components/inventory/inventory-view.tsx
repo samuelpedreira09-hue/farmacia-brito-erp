@@ -217,7 +217,7 @@ function InventorySession({ countId, onExit }: { countId: string; onExit: () => 
 
   if (detail.isPending) {
     return (
-      <div className="space-y-3" aria-busy="true" aria-label="Carregando inventário">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando inventário">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
         ))}

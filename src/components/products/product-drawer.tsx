@@ -60,7 +60,7 @@ export function ProductDrawer({ productId, onOpenChange, onCreated }: ProductDra
           }}
         />
       ) : detail.isPending ? (
-        <div className="space-y-3" aria-busy="true" aria-label="Carregando produto">
+        <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando produto">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
           ))}

@@ -67,7 +67,7 @@ export function BadgeValidade({
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span>{label}</span>
       {showDate && (
-        <span className="opacity-75">· {formatDate(expiresOn)}</span>
+        <span className="font-normal">· {formatDate(expiresOn)}</span>
       )}
     </span>
   );

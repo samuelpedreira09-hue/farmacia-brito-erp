@@ -139,7 +139,7 @@ export function AbcTab({ range }: { range: ReportRange }) {
         </div>
 
         {report.isPending ? (
-          <div className="mt-4 h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" aria-label="Carregando gráfico da curva ABC" />
+          <div className="mt-4 h-64 animate-pulse rounded-lg bg-muted" role="status" aria-busy="true" aria-label="Carregando gráfico da curva ABC" />
         ) : report.isError ? (
           <p className="mt-4 rounded-lg border border-expiry-expired-border bg-expiry-expired-bg/40 px-3 py-6 text-center text-sm text-foreground">
             Não foi possível carregar o gráfico. Use “Tentar novamente” na tabela abaixo.
@@ -152,7 +152,7 @@ export function AbcTab({ range }: { range: ReportRange }) {
               Gráfico de Pareto com {chartRows.length} produtos. No topo, {chartRows[0]?.product_name} responde por{" "}
               {percent(chartRows[0]?.cumulative_share ?? 0)} do faturamento acumulado.
             </p>
-            <div className="mt-4 h-64" aria-hidden="true">
+            <div className="mt-4 h-64">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 720, height: 256 }}>
                 <ComposedChart data={chartRows} margin={{ top: 8, right: 8, bottom: 8, left: -8 }}>
                   <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
