@@ -170,3 +170,4 @@ Migração 0800: `settings.sngpc_transmitter_cpf`, `settings.sngpc_document_code
 - Último gerente: guarda serializada com pg_advisory_xact_lock.
 - E-mail e CRF do perfil: só gerente altera.
 - Pendente (F4, próxima migração): restringir leitura de settings (CPF do transmissor) e de v_sngpc_movements ao gerente/RT; amarrar saída de controlado/antimicrobiano/GLP-1 em stock_movements a uma dispensação finalizada.
+- ADR-026 (adendo, 03/12): v_sngpc_movements restrita a gerente/RT (migração 0200_sngpc_view_scope). O CPF do transmissor em settings segue legível por usuários ativos, porque as views de validade leem settings como invoker; risco aceito (dado de funcionário, visível só internamente). Se necessário, mover para tabela sngpc_settings com RLS. A amarração da saída de controlado à dispensação no stock_movements_guard fica no backlog; hoje register_sale bloqueia controlado/antimicrobiano/GLP-1 e as escritas diretas são negadas pelos guardas.

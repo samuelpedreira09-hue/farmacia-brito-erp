@@ -66,3 +66,10 @@ describe("data da NF na entrada manual (0900)", () => {
     expect(r.d).toBe("2026-11-20"); // sem deslocamento de fuso
   });
 });
+
+describe("escopo de v_sngpc_movements (ADR-026)", () => {
+  it("balconista não lê a escrituração", async () => {
+    const r = await asUser(db, clerk, () => one<{ n: number }>("select count(*)::int as n from v_sngpc_movements"));
+    expect(r.n).toBe(0);
+  });
+});
