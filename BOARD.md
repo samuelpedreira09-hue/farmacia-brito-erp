@@ -217,7 +217,7 @@ Regras gerais da F2 para telas: dados SÓ via actions dos contratos (TanStack Qu
 - contexto: em C:\fb-frontend-reports, `git merge main` antes. Crie tests/e2e/flows.spec.ts no padrão de tests/e2e/smoke.spec.ts (função login, test.skip sem credenciais). Use variáveis por papel: E2E_EMAIL_CLERK/E2E_PASSWORD_CLERK (balcão), E2E_EMAIL_STOCK/E2E_PASSWORD_STOCK (estoque), E2E_EMAIL_RT/E2E_PASSWORD_RT (RT), E2E_EMAIL/E2E_PASSWORD (gerente). Fluxos: (1) estoque: entrada manual de produto LIVRE (EAN de um produto do seed via products.search) e o lote aparece em /estoque/lotes; (2) balcão: bipa o mesmo EAN, F9 finaliza, toast "Venda registrada"; (3) balcão: produto controlado mostra "Exige receita"; (4) gerente: /relatorios abre a curva ABC; (5) gerente: /configuracoes/auditoria lista eventos. Cada teste cria seus próprios dados com sufixo aleatório no lote (o banco é compartilhado). Não use dados fixos de lote. Seletores por role/label (getByRole/getByLabel), nunca por classe CSS.
 - arquivos permitidos: tests/e2e/**, playwright.config.ts (só se precisar de projeto novo)
 - critério de aceite: `pnpm exec playwright test --list` lista os testes; typecheck/lint verdes; os testes se pulam sem credenciais. O Maestro roda com credenciais reais.
-[F4-T4-02] [T4] [todo] Acessibilidade (axe) — depois da F4-T4-01
+[F4-T4-02] [T4] [done] Acessibilidade (axe) — depois da F4-T4-01
 [F4-T1-01] [T1] [doing] Performance (advisors, índices, consultas), plano de deploy e backup
 
 ## Perguntas abertas ao usuário
