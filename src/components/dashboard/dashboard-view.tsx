@@ -128,7 +128,7 @@ export function DashboardView() {
             </p>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" data-slot="dashboard-kpis">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-slot="dashboard-kpis">
             {KPIS.map((kpi, index) => (
               <KpiCard
                 key={kpi.key}
