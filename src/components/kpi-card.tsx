@@ -80,7 +80,7 @@ export function KpiCard({
         ease: [0.2, 0.8, 0.2, 1],
       }}
       className={cn(
-        "rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm",
+        "@container min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm",
         className,
       )}
     >
@@ -110,7 +110,7 @@ export function KpiCard({
         <>
           <p
             data-numeric
-            className="mt-2 text-[length:var(--font-size-kpi)] font-semibold leading-tight tracking-tight text-foreground tabular"
+            className="mt-2 text-[length:min(var(--font-size-kpi),11cqi)] font-semibold leading-tight whitespace-nowrap tracking-tight text-foreground tabular"
           >
             {formatted}
           </p>
