@@ -103,7 +103,7 @@ export const LOSS_REASON_LABEL: Record<number, string> = {
   1: "Furto/Roubo",
   2: "Avaria",
   3: "Vencimento",
-  4: "Apreensão/Recolhimento pela Visa",
+  4: "Apreensão/Recolhimento pela Vigilância Sanitária (Visa)",
   5: "Perda no processo",
   6: "Coleta para controle de qualidade",
   7: "Perda por exclusão da Portaria 344",
